@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check-In Arena</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<header class="top">
+  <h1>🎡 Check-In Arena</h1>
+  <button id="restartBtn" class="ghost" hidden>↺ Neu starten</button>
+</header>
+
+<main>
+  <!-- SETUP -->
+  <section id="setup" class="screen">
+    <div class="card">
+      <h2>Wer ist heute dabei?</h2>
+      <form id="nameForm" class="row">
+        <input id="nameInput" type="text" placeholder="Name eingeben und Enter drücken" maxlength="24" autocomplete="off" aria-label="Name">
+        <button type="submit">Hinzufügen</button>
+      </form>
+      <ul id="chips" class="chips" aria-live="polite"></ul>
+
+      <h3>Fragen-Kategorie</h3>
+      <div id="categories" class="pills" role="radiogroup"></div>
+
+      <h3>Redezeit pro Person</h3>
+      <div id="timers" class="pills" role="radiogroup"></div>
+
+      <button id="startBtn" class="big" disabled>Los geht's! 🚀</button>
+      <p class="hint">Tipp: Teile deinen Bildschirm – jede Person klickt nur ihr eigenes Wetter an.</p>
+    </div>
+  </section>
+
+  <!-- WHEEL -->
+  <section id="wheelScreen" class="screen" hidden>
+    <div class="card center">
+      <h2 id="wheelTitle">Wer ist als Nächstes dran?</h2>
+      <div class="wheelWrap">
+        <div class="pointer" aria-hidden="true">▼</div>
+        <canvas id="wheel" width="460" height="460" aria-label="Glücksrad"></canvas>
+      </div>
+      <button id="spinBtn" class="big">Drehen 🎲</button>
+      <p id="progress" class="hint"></p>
+    </div>
+  </section>
+
+  <!-- TURN -->
+  <section id="turn" class="screen" hidden>
+    <div class="card center">
+      <p class="eyebrow">Du bist dran</p>
+      <h2 id="turnName" class="bigname"></h2>
+
+      <h3>Wie ist dein Innenwetter?</h3>
+      <div id="weather" class="weather" role="radiogroup" aria-label="Innenwetter"></div>
+      <p id="weatherLabel" class="weatherLabel">&nbsp;</p>
+
+      <h3>Energie-Level: <span id="energyVal">3</span>/5 <span id="energyIcon">🔋</span></h3>
+      <input id="energy" type="range" min="1" max="5" value="3" aria-label="Energie-Level">
+
+      <div class="qcard" id="qcard">
+        <p class="eyebrow">Deine Frage</p>
+        <p id="question" class="question"></p>
+        <button id="rerollBtn" class="ghost small">🔄 Andere Frage</button>
+      </div>
+
+      <div class="timer">
+        <div id="timeText" class="timeText">0:00</div>
+        <div class="bar"><div id="bar"></div></div>
+        <div class="row center">
+          <button id="timerBtn" class="ghost">▶ Timer starten</button>
+        </div>
+      </div>
+
+      <button id="doneBtn" class="big" disabled>Fertig ✔</button>
+    </div>
+  </section>
+
+  <!-- SUMMARY -->
+  <section id="summary" class="screen" hidden>
+    <div class="card center">
+      <p class="eyebrow">Check-In abgeschlossen</p>
+      <h2>Das Team-Wetter heute</h2>
+      <div id="forecast" class="forecast"></div>
+      <p id="forecastText" class="question"></p>
+      <div id="bars" class="bars"></div>
+      <p id="energyAvg" class="hint"></p>
+      <ul id="roster" class="roster"></ul>
+      <div class="row center">
+        <button id="copyBtn" class="ghost">📋 Als Text kopieren</button>
+        <button id="againBtn" class="big">Nochmal spielen</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

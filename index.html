@@ -7,96 +7,82 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="confetti" aria-hidden="true"></canvas>
-
 <header class="top">
-  <h1>🎡 Check-In Arena</h1>
-  <button id="restartBtn" class="ghost" hidden>↺ Neu starten</button>
+  <h1 id="logo" aria-label="Check-In Arena"></h1>
+  <div class="tools">
+    <span class="tag">Demo · lokal</span>
+    <button id="soundBtn" class="icon" aria-label="Ton an oder aus">🔊</button>
+  </div>
 </header>
 
-<main>
-  <!-- SETUP -->
-  <section id="setup" class="screen">
-    <div class="card">
-      <h2>Wer ist heute dabei?</h2>
-      <form id="nameForm" class="row">
-        <input id="nameInput" type="text" placeholder="Name eingeben und Enter drücken" maxlength="24" autocomplete="off" aria-label="Name">
-        <button type="submit">Hinzufügen</button>
-      </form>
-      <ul id="chips" class="chips" aria-live="polite"></ul>
+<!-- LOGIN -->
+<section id="login" class="centerScreen">
+  <form id="loginForm" class="loginCard">
+    <div class="hero" aria-hidden="true"><span>🦊</span><span>🐼</span><span>🐸</span></div>
+    <h2>Wie heißt du?</h2>
+    <input id="loginName" type="text" maxlength="24" placeholder="Dein Name" autocomplete="off" aria-label="Dein Name" required>
+    <button class="big" type="submit">Los geht's</button>
+  </form>
+</section>
 
-      <h3>Fragen-Kategorie</h3>
-      <div id="categories" class="pills" role="radiogroup"></div>
+<!-- STAGE -->
+<main id="stage" hidden>
+  <div id="arena"></div>
 
-      <h3>Redezeit pro Person</h3>
-      <div id="timers" class="pills" role="radiogroup"></div>
+  <button id="sideTab" class="sideTab" aria-expanded="false" aria-controls="panel">＋ Person</button>
+  <aside id="panel" class="panel" aria-label="Personen in der Session">
+    <h3>In der Session</h3>
+    <ul id="people" class="people"></ul>
+    <form id="addForm" class="addForm">
+      <input id="addName" type="text" maxlength="24" placeholder="Weitere Person hinzufügen" autocomplete="off" aria-label="Name der weiteren Person">
+      <button type="submit" class="small">＋</button>
+    </form>
+    <p class="hint">Für alle, die kein eigenes Gerät haben.</p>
+    <button id="demoBtn" class="ghost small">🎲 Beispielpersonen</button>
+  </aside>
 
-      <button id="startBtn" class="big" disabled>Los geht's! 🚀</button>
-      <p class="hint">Tipp: Teile deinen Bildschirm – jede Person klickt nur ihr eigenes Wetter an.</p>
-    </div>
-  </section>
-
-  <!-- WHEEL -->
-  <section id="wheelScreen" class="screen" hidden>
-    <div class="card center">
-      <h2 id="wheelTitle">Wer ist als Nächstes dran?</h2>
-      <div class="wheelWrap">
-        <div class="pointer" aria-hidden="true">▼</div>
-        <canvas id="wheel" width="460" height="460" aria-label="Glücksrad"></canvas>
-      </div>
-      <button id="spinBtn" class="big">Drehen 🎲</button>
-      <p id="progress" class="hint"></p>
-    </div>
-  </section>
-
-  <!-- TURN -->
-  <section id="turn" class="screen" hidden>
-    <div class="card center">
-      <p class="eyebrow">Du bist dran</p>
-      <h2 id="turnName" class="bigname"></h2>
-
-      <h3>Wie ist dein Innenwetter?</h3>
-      <div id="weather" class="weather" role="radiogroup" aria-label="Innenwetter"></div>
-      <p id="weatherLabel" class="weatherLabel">&nbsp;</p>
-
-      <h3>Energie-Level: <span id="energyVal">3</span>/5 <span id="energyIcon">🔋</span></h3>
-      <input id="energy" type="range" min="1" max="5" value="3" aria-label="Energie-Level">
-
-      <div class="qcard" id="qcard">
-        <p class="eyebrow">Deine Frage</p>
-        <p id="question" class="question"></p>
-        <button id="rerollBtn" class="ghost small">🔄 Andere Frage</button>
-      </div>
-
-      <div class="timer">
-        <div id="timeText" class="timeText">0:00</div>
-        <div class="bar"><div id="bar"></div></div>
-        <div class="row center">
-          <button id="timerBtn" class="ghost">▶ Timer starten</button>
-        </div>
-      </div>
-
-      <button id="doneBtn" class="big" disabled>Fertig ✔</button>
-    </div>
-  </section>
-
-  <!-- SUMMARY -->
-  <section id="summary" class="screen" hidden>
-    <div class="card center">
-      <p class="eyebrow">Check-In abgeschlossen</p>
-      <h2>Das Team-Wetter heute</h2>
-      <div id="forecast" class="forecast"></div>
-      <p id="forecastText" class="question"></p>
-      <div id="bars" class="bars"></div>
-      <p id="energyAvg" class="hint"></p>
-      <ul id="roster" class="roster"></ul>
-      <div class="row center">
-        <button id="copyBtn" class="ghost">📋 Als Text kopieren</button>
-        <button id="againBtn" class="big">Nochmal spielen</button>
-      </div>
-    </div>
-  </section>
+  <div class="dock"><button id="mainBtn" class="big"></button></div>
 </main>
+
+<!-- WHEEL -->
+<div id="wheelOverlay" class="overlay" hidden>
+  <div class="wheelCard">
+    <h2>Wer ist als Nächstes dran?</h2>
+    <div class="wheelWrap">
+      <div id="pointer" class="pointer" aria-hidden="true"></div>
+      <canvas id="wheel" width="800" height="800" aria-label="Glücksrad"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- SPEAK CARD -->
+<div id="speakOverlay" class="overlay" hidden>
+  <div class="speakCard" role="dialog" aria-modal="true" aria-labelledby="speakTitle">
+    <div id="speakEmoji" class="speakEmoji" aria-hidden="true"></div>
+    <h2 id="speakTitle"></h2>
+    <p class="question">Wie viel Energie hast du heute?</p>
+    <div id="bigBattery" class="battery" role="radiogroup" aria-label="Energielevel">
+      <div class="cap"></div>
+      <div class="cells"></div>
+    </div>
+    <p id="levelText" class="levelText">Tippe auf die Batterie</p>
+    <button id="rerollBtn" class="ghost small">Nicht da? Nochmal drehen</button>
+  </div>
+</div>
+
+<!-- SUMMARY -->
+<div id="summaryOverlay" class="overlay" hidden>
+  <div class="speakCard">
+    <h2 class="bigEnd">Check-in<br>vorbei 🎉</h2>
+    <p class="eyebrow">Team-Energie</p>
+    <div id="sumBattery" class="battery static"><div class="cap"></div><div class="cells"></div></div>
+    <p id="sumText" class="question"></p>
+    <div class="row">
+      <button id="againBtn" class="big">Nochmal</button>
+      <button id="closeSum" class="ghost">Schließen</button>
+    </div>
+  </div>
+</div>
 
 <script src="app.js"></script>
 </body>

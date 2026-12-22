@@ -1,11 +1,6 @@
 # 🎡 Check-In Arena
 
-Ein kleines Webgame, das den Meeting-Check-In auflockert. Kein Build, kein Backend: `index.html` öffnen und Bildschirm teilen.
+Spielerischer Meeting-Check-In: Jede Person loggt sich mit Namen ein, bekommt ein zufälliges Tier, das Glücksrad bestimmt, wer dran ist, und die Person klickt ihre Energie auf einer 5-stufigen Batterie (rot → gelb → tiefgrün). Am Ende steht groß „Check-in vorbei“.
 
-## Ablauf
-1. Namen eintragen, Fragen-Kategorie und Redezeit wählen.
-2. Das **Glücksrad** bestimmt, wer dran ist.
-3. Die Person wählt ihr **Innenwetter** und **Energie-Level** und beantwortet eine **Zufallsfrage** (optional mit Timer).
-4. Am Ende gibt es den **Team-Wetterbericht** mit Verteilung, Durchschnittsenergie und Copy-to-Clipboard.
-
-Namen und Einstellungen werden lokal im Browser gemerkt. Fragen stehen in `app.js` (`CATEGORIES`).
+**Stand:** lokaler Prototyp ohne Backend (Demo-Modus). `index.html` im Browser öffnen.
+Geplant: Mehrgeräte-Betrieb mit Supabase, Hosting über GitHub Pages.

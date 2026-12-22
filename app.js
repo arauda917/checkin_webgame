@@ -3,372 +3,401 @@
 
 const $ = id => document.getElementById(id);
 const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-const WEATHER = [
-  { e: '☀️', t: 'Sonnig – ich strahle!' },
-  { e: '🌤️', t: 'Heiter – läuft ganz gut' },
-  { e: '⛅', t: 'Wolkig – so la la' },
-  { e: '🌧️', t: 'Regnerisch – etwas trüb' },
-  { e: '⛈️', t: 'Gewitter – Vorsicht, geladen' },
-  { e: '🌪️', t: 'Sturm – alles wirbelt' },
-  { e: '🌈', t: 'Regenbogen – Hoffnung nach dem Regen' },
-  { e: '🌫️', t: 'Nebel – noch nicht ganz wach' }
-];
+const ANIMALS = ['🦊','🐼','🐨','🐸','🦉','🐙','🐧','🐯','🦁','🐮','🐷','🐵','🐰','🐻','🐹','🦄','🐢','🦔','🦦','🐥','🐳','🦒','🦋','🐝'];
+const LEVEL_COLORS = ['#ef4444', '#f97316', '#facc15', '#84cc16', '#15803d'];
+const LEVEL_TEXT = ['Fast leer 🪫', 'Eher müde', 'Geht so', 'Gut drauf', 'Voll geladen ⚡'];
 
-const CATEGORIES = {
-  'Leicht': [
-    'Welches Lied wäre heute dein Soundtrack?',
-    'Kaffee, Tee oder etwas ganz anderes – was treibt dich an?',
-    'Was war das Beste an deinem Wochenende / deinem gestrigen Abend?',
-    'Welche App hast du heute zuerst geöffnet?',
-    'Wenn dein Tag ein Filmgenre wäre – welches?',
-    'Was hast du zuletzt gegessen, das du empfehlen würdest?',
-    'Ein Wort, das deinen Morgen beschreibt?',
-    'Welches Tier wärst du heute und warum?'
-  ],
-  'Persönlich': [
-    'Worüber hast du dich in letzter Zeit richtig gefreut?',
-    'Was gibt dir gerade Energie, was zieht sie?',
-    'Wofür bist du heute dankbar?',
-    'Was würdest du gern öfter tun?',
-    'Welche kleine Sache hat dir diese Woche den Tag gerettet?',
-    'Was hast du zuletzt Neues gelernt?',
-    'Wie würde dich ein enger Freund heute beschreiben?',
-    'Was brauchst du heute vom Team?'
-  ],
-  'Arbeit': [
-    'Was ist heute dein wichtigstes Ziel?',
-    'Woran hast du zuletzt Spaß gehabt im Job?',
-    'Was blockiert dich gerade – und wie können wir helfen?',
-    'Welchen Erfolg (auch winzig!) willst du feiern?',
-    'Auf einer Skala 1–10: Wie voll ist dein Kalender heute?',
-    'Welches Meeting-Format würdest du sofort abschaffen?',
-    'Was würdest du dem Team gern danken?',
-    'Welche Aufgabe schiebst du gerade vor dir her?'
-  ],
-  'Quatsch': [
-    'Du darfst ein Superpower für einen Tag haben – welche?',
-    'Welches Küchengerät bist du im Moment?',
-    'Wenn du ein Emoji wärst: welches, und warum?',
-    'Was würdest du auf eine einsame Insel mitnehmen (außer Handy)?',
-    'Welcher Promi sollte dein Meeting moderieren?',
-    'Pizza mit Ananas: Ja oder Nein – und wie laut ist deine Meinung?',
-    'Welchen Titel hätte die Autobiografie deines Tages?',
-    'Welches Fabelwesen wäre am besten im Homeoffice?'
-  ]
-};
-CATEGORIES['Mix'] = Object.values(CATEGORIES).flat();
+/* ---------- Ton ---------- */
+let audio = null, muted = store.get('muted', false);
+function squeak(f0 = 600, f1 = 1100, dur = .12, vol = .05) {
+  if (muted) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur + .05);
+    o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + dur + .06);
+  } catch {}
+}
+$('soundBtn').textContent = muted ? '🔇' : '🔊';
+$('soundBtn').onclick = () => { muted = !muted; store.set('muted', muted); $('soundBtn').textContent = muted ? '🔇' : '🔊'; squeak(); };
 
-const TIMERS = [30, 60, 90, 0]; // 0 = ohne Timer
-const COLORS = ['#7c4dff','#ff6b9d','#ffb347','#4fc3f7','#66bb6a','#ef5350','#ab47bc','#26a69a'];
+/* ---------- Logo ---------- */
+$('logo').innerHTML = [...'Check-In Arena'].map((c, i) =>
+  `<span style="animation-delay:${i * 0.09}s;color:hsl(${(i * 28) % 360} 80% 60%)">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
 
-const state = {
-  players: [],            // {name, done, mood, energy}
-  category: store.get('category', 'Mix'),
-  seconds: store.get('seconds', 60),
-  current: null,
-  usedQuestions: new Set(),
-  rotation: 0,
-  spinning: false,
-  timer: null, timeLeft: 0, timeTotal: 0
-};
-state.players = store.get('names', []).map(n => ({ name: n, done: false, mood: null, energy: 3 }));
+/* ---------- Zustand ---------- */
+const arena = $('arena');
+const players = [];
+let nextId = 1, speaker = null, busy = false, started = false;
 
-function show(id) {
-  ['setup', 'wheelScreen', 'turn', 'summary'].forEach(s => $(s).hidden = s !== id);
-  $('restartBtn').hidden = id === 'setup';
+function addPlayer(name, guest) {
+  name = name.trim().slice(0, 24);
+  if (!name) return null;
+  if (players.some(p => p.name.toLowerCase() === name.toLowerCase())) return null;
+  const used = new Set(players.map(p => p.animal));
+  const free = ANIMALS.filter(a => !used.has(a));
+  const pool = free.length ? free : ANIMALS;
+  const animal = pool[Math.floor(Math.random() * pool.length)];
+  const W = arena.clientWidth || 600, H = arena.clientHeight || 400;
+  const el = document.createElement('div');
+  const hue = Math.floor(Math.random() * 360);
+  el.className = 'bubble' + (guest ? ' guest' : '');
+  el.style.setProperty('--h', hue);
+  el.innerHTML = '<span class="emo"></span><span class="nm"></span><span class="badge"><i></i><i></i><i></i><i></i><i></i></span>';
+  el.querySelector('.emo').textContent = animal;
+  el.querySelector('.nm').textContent = name;
+  const p = {
+    id: nextId++, name, animal, guest, el, state: 'waiting', energy: null,
+    x: W / 2 + (Math.random() - .5) * 160, y: H / 2 + (Math.random() - .5) * 120, vx: 0, vy: 0,
+    r: 10, rt: 40, seed: Math.random() * 100,
+    pop: { v: 0, vel: 0 }, wob: { v: 0, vel: 0 }, sx: { v: 1, vel: 0 }, sy: { v: 1, vel: 0 }
+  };
+  el.addEventListener('pointerdown', () => poke(p));
+  arena.append(el);
+  players.push(p);
+  relayout(); renderPeople(); updateMain();
+  squeak(500, 900);
+  return p;
 }
 
-/* ---------- Setup ---------- */
-function renderChips() {
-  const ul = $('chips'); ul.textContent = '';
-  state.players.forEach((p, i) => {
-    const li = document.createElement('li');
-    li.append(p.name);
-    const b = document.createElement('button');
-    b.type = 'button'; b.textContent = '×'; b.setAttribute('aria-label', p.name + ' entfernen');
-    b.onclick = () => { state.players.splice(i, 1); persistNames(); renderChips(); };
-    li.append(b); ul.append(li);
-  });
-  $('startBtn').disabled = state.players.length < 1;
-}
-function persistNames() { store.set('names', state.players.map(p => p.name)); }
-
-function renderPills(containerId, items, selected, label, onPick) {
-  const c = $(containerId); c.textContent = '';
-  items.forEach(it => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.textContent = label(it);
-    b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', it === selected);
-    b.onclick = () => { onPick(it); renderPills(containerId, items, it, label, onPick); };
-    c.append(b);
-  });
+function poke(p) {
+  p.vx += (Math.random() - .5) * 8; p.vy -= 5 + Math.random() * 3;
+  p.wob.vel += .16;
+  squeak(700 + Math.random() * 300, 1300 + Math.random() * 300);
 }
 
-$('nameForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const name = $('nameInput').value.trim();
-  if (!name) return;
-  if (state.players.some(p => p.name.toLowerCase() === name.toLowerCase())) { $('nameInput').select(); return; }
-  state.players.push({ name, done: false, mood: null, energy: 3 });
-  $('nameInput').value = '';
-  persistNames(); renderChips();
+function baseRadius() {
+  const W = arena.clientWidth, H = arena.clientHeight, n = Math.max(players.length, 1);
+  return clamp(Math.min(W, H * 1.3) / (Math.sqrt(n) * 3.6), 30, 74);
+}
+function relayout() {
+  const b = baseRadius();
+  players.forEach(p => { p.rt = p.state === 'speaking' ? b * 1.55 : b; });
+}
+addEventListener('resize', relayout);
+
+/* ---------- Physik: weich abstoßend, elastisch ---------- */
+const pointer = { x: 0, y: 0, active: false };
+arena.addEventListener('pointermove', e => {
+  const r = arena.getBoundingClientRect();
+  pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top; pointer.active = true;
 });
+arena.addEventListener('pointerleave', () => pointer.active = false);
 
-/* ---------- Wheel ---------- */
+function spring(s, target, k, c, dt) {
+  s.vel += (-(s.v - target) * k - s.vel * c) * dt;
+  s.v += s.vel * dt;
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = clamp((now - last) / 16.667, .2, 2.5); last = now;
+  if (!$('stage').hidden) step(dt, now);
+  requestAnimationFrame(frame);
+}
+function step(dt, now) {
+  const fullW = arena.clientWidth, H = arena.clientHeight;
+  const W = $('panel').classList.contains('open') && fullW > 700 ? fullW - 310 : fullW;
+  const cx = W / 2, cy = H * .48;
+  const gap = 30;
+  for (const p of players) p.r += (p.rt - p.r) * Math.min(1, .14 * dt);
+
+  for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) {
+    const a = players[i], b = players[j];
+    let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    if (d < .01) { dx = Math.random() - .5; dy = Math.random() - .5; d = Math.hypot(dx, dy); }
+    const nx = dx / d, ny = dy / d, min = a.r + b.r + gap, range = min * 1.35;
+    if (d < range) {
+      let f = (range - d) * .0045;
+      if (d < min) {
+        f += (min - d) * .02;
+        const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+        if (rv < -.5 && !reduce) {
+          const k = clamp(-rv * .012, 0, .08);
+          a.wob.vel += k; b.wob.vel += k;
+          if (rv < -2.2) squeak(900, 1500, .06, .018);
+        }
+      }
+      a.vx -= nx * f * dt; a.vy -= ny * f * dt;
+      b.vx += nx * f * dt; b.vy += ny * f * dt;
+    }
+  }
+
+  for (const p of players) {
+    const sp = p.state === 'speaking';
+    const tx = cx, ty = sp ? H * .38 : cy, k = sp ? .004 : .0008;
+    p.vx += (tx - p.x) * k * dt; p.vy += (ty - p.y) * k * dt;
+    if (!reduce) {
+      p.vx += Math.sin(now * .0008 + p.seed) * .004 * dt;
+      p.vy += Math.cos(now * .0007 + p.seed * 1.7) * .004 * dt;
+    }
+    if (pointer.active) {
+      const dx = p.x - pointer.x, dy = p.y - pointer.y, d = Math.hypot(dx, dy), R = p.r + 90;
+      if (d < R && d > .1) { const f = (R - d) * .006; p.vx += dx / d * f * dt; p.vy += dy / d * f * dt; }
+    }
+    const m = 8;
+    if (p.x < p.r + m) p.vx += (p.r + m - p.x) * .02 * dt;
+    if (p.x > W - p.r - m) p.vx -= (p.x - (W - p.r - m)) * .02 * dt;
+    if (p.y < p.r + m) p.vy += (p.r + m - p.y) * .02 * dt;
+    if (p.y > H - p.r - 40) p.vy -= (p.y - (H - p.r - 40)) * .02 * dt;
+    const damp = Math.pow(.93, dt);
+    p.vx *= damp; p.vy *= damp;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+
+    // Federn für Pop-in, Wackeln und Squash/Stretch
+    spring(p.pop, 1, .12, .1, dt);
+    spring(p.wob, 0, .16, .1, dt);
+    const q = reduce ? 0 : 1;
+    spring(p.sx, 1 + clamp(Math.abs(p.vx) * .035 - Math.abs(p.vy) * .02, -.2, .35) * q, .2, .16, dt);
+    spring(p.sy, 1 + clamp(Math.abs(p.vy) * .035 - Math.abs(p.vx) * .02, -.2, .35) * q, .2, .16, dt);
+
+    const w = p.wob.v * q, s = Math.max(0, p.pop.v);
+    const sx = p.sx.v * (1 + w) * s, sy = p.sy.v * (1 - w * .8) * s;
+    const rot = clamp(p.vx * .9, -10, 10) * q + w * 40;
+    const el = p.el, d = p.r * 2;
+    el.style.width = el.style.height = d + 'px';
+    el.style.transform = `translate(${p.x - p.r}px,${p.y - p.r}px) rotate(${rot}deg) scale(${sx},${sy})`;
+    el.querySelector('.emo').style.fontSize = p.r * 1.05 + 'px';
+    el.querySelector('.nm').style.fontSize = clamp(p.r * .3, 12, 20) + 'px';
+  }
+}
+requestAnimationFrame(frame);
+
+/* ---------- Batterie ---------- */
+function buildBattery(container, onPick) {
+  const cells = container.querySelector('.cells'); cells.textContent = '';
+  for (let l = 5; l >= 1; l--) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'cell'; b.dataset.l = l;
+    b.setAttribute('role', 'radio'); b.setAttribute('aria-label', `${l} von 5: ${LEVEL_TEXT[l - 1]}`);
+    if (onPick) {
+      b.onclick = () => onPick(l);
+      b.onmouseenter = () => paintBattery(container, l, true);
+      b.onfocus = () => paintBattery(container, l, true);
+    }
+    cells.append(b);
+  }
+  if (onPick) cells.onmouseleave = () => paintBattery(container, 0);
+}
+function paintBattery(container, level, preview) {
+  container.querySelectorAll('.cell').forEach(c => {
+    const on = +c.dataset.l <= level;
+    c.classList.toggle('on', on);
+    c.style.setProperty('--c', LEVEL_COLORS[Math.max(level, 1) - 1]);
+  });
+  if (preview) $('levelText').textContent = LEVEL_TEXT[level - 1];
+  else if (!level) $('levelText').textContent = 'Tippe auf die Batterie';
+}
+async function fillAnimated(container, level) {
+  for (let l = 1; l <= level; l++) {
+    paintBattery(container, l);
+    const c = container.querySelector(`.cell[data-l="${l}"]`);
+    c.classList.remove('pulse'); void c.offsetWidth; c.classList.add('pulse');
+    squeak(400 + l * 120, 520 + l * 140, .08, .04);
+    await sleep(110);
+  }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function setBadge(p) {
+  const badge = p.el.querySelector('.badge');
+  if (p.energy == null) { badge.classList.remove('show'); p.el.style.removeProperty('border-color'); return; }
+  badge.querySelectorAll('i').forEach((i, idx) => { i.style.background = idx < p.energy ? LEVEL_COLORS[p.energy - 1] : ''; });
+  badge.classList.remove('show'); void badge.offsetWidth; badge.classList.add('show');
+  p.el.style.borderColor = LEVEL_COLORS[p.energy - 1];
+}
+
+/* ---------- Glücksrad ---------- */
 const wheel = $('wheel'), wctx = wheel.getContext('2d');
-
-function remaining() { return state.players.filter(p => !p.done); }
-
+let wheelList = [], rotation = 0;
 function drawWheel() {
-  const list = remaining(), n = list.length, W = wheel.width, R = W / 2 - 6;
+  const n = wheelList.length, W = wheel.width, R = W / 2 - 10, seg = 2 * Math.PI / n;
   wctx.clearRect(0, 0, W, W);
-  wctx.save();
-  wctx.translate(W / 2, W / 2);
-  wctx.rotate(state.rotation);
-  const seg = 2 * Math.PI / n;
-  list.forEach((p, i) => {
-    wctx.beginPath(); wctx.moveTo(0, 0);
-    wctx.arc(0, 0, R, i * seg, (i + 1) * seg); wctx.closePath();
-    wctx.fillStyle = COLORS[i % COLORS.length]; wctx.fill();
-    wctx.strokeStyle = '#fff'; wctx.lineWidth = 3; wctx.stroke();
-    wctx.save();
-    wctx.rotate(i * seg + seg / 2);
-    wctx.fillStyle = '#fff'; wctx.textAlign = 'right'; wctx.textBaseline = 'middle';
-    wctx.font = 'bold ' + Math.max(16, Math.min(28, 200 / Math.max(n, 4) + 12)) + 'px system-ui, sans-serif';
-    wctx.shadowColor = 'rgba(0,0,0,.35)'; wctx.shadowBlur = 4;
-    wctx.fillText(p.name.length > 14 ? p.name.slice(0, 13) + '…' : p.name, R - 18, 0);
+  wctx.save(); wctx.translate(W / 2, W / 2); wctx.rotate(rotation);
+  wheelList.forEach((p, i) => {
+    const hue = +p.el.style.getPropertyValue('--h');
+    wctx.beginPath(); wctx.moveTo(0, 0); wctx.arc(0, 0, R, i * seg, (i + 1) * seg); wctx.closePath();
+    wctx.fillStyle = `hsl(${hue} 85% 78%)`; wctx.fill();
+    wctx.strokeStyle = '#fff'; wctx.lineWidth = 6; wctx.stroke();
+    wctx.save(); wctx.rotate(i * seg + seg / 2);
+    wctx.textAlign = 'right'; wctx.textBaseline = 'middle';
+    wctx.font = '64px serif'; wctx.fillText(p.animal, R - 24, 0);
+    wctx.fillStyle = '#2d2a45'; wctx.font = 'bold 40px ui-rounded, system-ui, sans-serif';
+    const label = p.name.length > 9 ? p.name.slice(0, 8) + '…' : p.name;
+    wctx.fillText(label, R - 110, 0);
     wctx.restore();
   });
   wctx.restore();
-  wctx.beginPath(); wctx.arc(W / 2, W / 2, 26, 0, 7);
-  wctx.fillStyle = '#fff'; wctx.fill();
+  wctx.beginPath(); wctx.arc(W / 2, W / 2, 44, 0, 7); wctx.fillStyle = '#fff'; wctx.fill();
+  wctx.lineWidth = 8; wctx.strokeStyle = '#ff6b8b'; wctx.stroke();
 }
-
-function openWheel() {
-  const list = remaining();
-  if (!list.length) return showSummary();
-  show('wheelScreen');
-  const done = state.players.length - list.length;
-  $('progress').textContent = `${done} von ${state.players.length} haben eingecheckt`;
-  $('spinBtn').disabled = false;
-  $('spinBtn').textContent = list.length === 1 ? 'Letzte Person aufdecken 🎯' : 'Drehen 🎲';
-  drawWheel();
+function segAtPointer(n) {
+  const seg = 2 * Math.PI / n;
+  const a = ((-Math.PI / 2 - rotation) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+  return Math.floor(a / seg);
 }
-
-function spin() {
-  if (state.spinning) return;
-  const list = remaining(), n = list.length, seg = 2 * Math.PI / n;
-  const winner = Math.floor(Math.random() * n);
-  // Pointer sitzt oben (-90°). Segment-Mitte muss dort landen.
-  const jitter = (Math.random() - .5) * seg * .7;
-  const target = -Math.PI / 2 - (winner * seg + seg / 2) + jitter;
-  const start = state.rotation;
-  let delta = (target - start) % (2 * Math.PI);
-  if (delta < 0) delta += 2 * Math.PI;
+function flapPointer() {
+  if (reduce) return;
+  $('pointer').animate(
+    [{ transform: 'rotate(-26deg)' }, { transform: 'rotate(0)' }],
+    { duration: 170, easing: 'cubic-bezier(.3,2,.5,1)' });
+}
+async function spinWheel(list) {
+  wheelList = list; drawWheel();
+  $('wheelOverlay').hidden = false;
+  await sleep(500);
+  const n = list.length, seg = 2 * Math.PI / n, win = Math.floor(Math.random() * n);
+  const jitter = (Math.random() - .5) * seg * .6;
+  const target = -Math.PI / 2 - (win * seg + seg / 2) + jitter;
+  const start = rotation;
+  let delta = (target - start) % (2 * Math.PI); if (delta < 0) delta += 2 * Math.PI;
   delta += 2 * Math.PI * (5 + Math.floor(Math.random() * 3));
-  const dur = 4200, t0 = performance.now();
-  state.spinning = true; $('spinBtn').disabled = true;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  (function frame(now) {
-    const t = reduce ? 1 : Math.min(1, (now - t0) / dur);
-    const ease = 1 - Math.pow(1 - t, 4);
-    state.rotation = start + delta * ease;
-    drawWheel();
-    if (t < 1) return requestAnimationFrame(frame);
-    state.spinning = false;
-    state.rotation = ((state.rotation % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-    confetti(60);
-    setTimeout(() => startTurn(list[winner]), 900);
-  })(t0);
-}
-
-/* ---------- Turn ---------- */
-function pickQuestion() {
-  const pool = CATEGORIES[state.category];
-  let fresh = pool.filter(q => !state.usedQuestions.has(q));
-  if (!fresh.length) { state.usedQuestions.clear(); fresh = pool; }
-  const q = fresh[Math.floor(Math.random() * fresh.length)];
-  state.usedQuestions.add(q);
-  return q;
-}
-
-function startTurn(p) {
-  state.current = p;
-  show('turn');
-  $('turnName').textContent = p.name;
-  $('question').textContent = pickQuestion();
-  $('rerollBtn').disabled = false;
-  $('energy').value = 3; updateEnergy();
-  p.mood = null; $('weatherLabel').innerHTML = '&nbsp;';
-  $('doneBtn').disabled = true;
-  const w = $('weather'); w.textContent = '';
-  WEATHER.forEach((x, i) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.textContent = x.e; b.title = x.t;
-    b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', 'false'); b.setAttribute('aria-label', x.t);
-    b.onclick = () => {
-      p.mood = i;
-      [...w.children].forEach((c, j) => c.setAttribute('aria-checked', j === i));
-      $('weatherLabel').textContent = x.t;
-      $('doneBtn').disabled = false;
-    };
-    w.append(b);
+  const dur = reduce ? 1 : 4300, t0 = performance.now();
+  let lastSeg = segAtPointer(n);
+  await new Promise(res => {
+    (function f(now) {
+      const t = Math.min(1, (now - t0) / dur);
+      // leichtes Überschwingen am Ende: elastisch
+      const e = 1 - Math.pow(1 - t, 4);
+      rotation = start + delta * e;
+      drawWheel();
+      const s = segAtPointer(n);
+      if (s !== lastSeg) { lastSeg = s; flapPointer(); squeak(900, 1200, .04, .025); }
+      if (t < 1) requestAnimationFrame(f); else res();
+    })(t0);
   });
-  resetTimer();
+  rotation %= 2 * Math.PI;
+  squeak(500, 1500, .25, .07);
+  await sleep(900);
+  $('wheelOverlay').hidden = true;
+  return list[win];
 }
 
-function updateEnergy() {
-  const v = +$('energy').value;
-  $('energyVal').textContent = v;
-  $('energyIcon').textContent = ['🪫', '🪫', '🔋', '🔋', '⚡'][v - 1];
+/* ---------- Ablauf ---------- */
+function updateMain() {
+  const b = $('mainBtn');
+  const waiting = players.filter(p => p.state === 'waiting').length;
+  if (speaker) b.textContent = 'Fertig – wer ist als Nächstes? 🎡';
+  else if (!started) b.textContent = 'Los – wer fängt an? 🎡';
+  else b.textContent = 'Auswertung 🎉';
+  b.disabled = busy || (!speaker && !waiting && !started);
 }
 
-function fmt(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
-
-function resetTimer() {
-  clearInterval(state.timer); state.timer = null;
-  state.timeTotal = state.timeLeft = state.seconds;
-  $('timerBtn').textContent = '▶ Timer starten';
-  $('timerBtn').hidden = !state.seconds;
-  document.querySelector('.timer .bar').hidden = !state.seconds;
-  renderTime();
-}
-function renderTime() {
-  const t = $('timeText');
-  t.textContent = state.seconds ? fmt(state.timeLeft) : '∞';
-  t.classList.toggle('low', state.seconds && state.timeLeft <= 10 && state.timer !== null);
-  $('bar').style.width = state.seconds ? (state.timeLeft / state.timeTotal * 100) + '%' : '100%';
-}
-function toggleTimer() {
-  if (state.timer) {
-    clearInterval(state.timer); state.timer = null;
-    $('timerBtn').textContent = '▶ Weiter'; renderTime(); return;
-  }
-  if (state.timeLeft <= 0) state.timeLeft = state.timeTotal;
-  $('timerBtn').textContent = '⏸ Pause';
-  state.timer = setInterval(() => {
-    state.timeLeft--;
-    if (state.timeLeft <= 0) {
-      clearInterval(state.timer); state.timer = null;
-      $('timerBtn').textContent = '⏰ Zeit um!'; beep();
-    }
-    renderTime();
-  }, 1000);
-  renderTime();
-}
-function beep() {
-  try {
-    const ac = new (window.AudioContext || window.webkitAudioContext)();
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.connect(g); g.connect(ac.destination); o.frequency.value = 660; g.gain.value = .15;
-    o.start(); o.stop(ac.currentTime + .35);
-  } catch {}
+async function pickNext() {
+  if (busy) return; busy = true; updateMain();
+  squeak();
+  if (speaker) { speaker.state = 'done'; speaker.el.classList.remove('speaking'); speaker.el.classList.add('done'); speaker = null; relayout(); }
+  const cands = players.filter(p => p.state === 'waiting');
+  if (!cands.length) { busy = false; started = true; updateMain(); return showSummary(); }
+  started = true;
+  const chosen = await spinWheel(cands);
+  await beginTurn(chosen);
 }
 
-function finishTurn() {
-  clearInterval(state.timer); state.timer = null;
-  const p = state.current;
-  p.energy = +$('energy').value; p.done = true;
-  confetti(40);
-  openWheel();
-}
-
-/* ---------- Summary ---------- */
-function showSummary() {
-  show('summary');
-  const ps = state.players, counts = WEATHER.map(() => 0);
-  ps.forEach(p => { if (p.mood !== null) counts[p.mood]++; });
-  const top = counts.indexOf(Math.max(...counts));
-  $('forecast').textContent = WEATHER[top].e;
-  const avg = ps.reduce((s, p) => s + p.energy, 0) / ps.length;
-  $('forecastText').textContent = forecastText(top, avg);
-  const bars = $('bars'); bars.textContent = '';
-  const max = Math.max(...counts, 1);
-  WEATHER.forEach((w, i) => {
-    if (!counts[i]) return;
-    const r = document.createElement('div'); r.className = 'barRow';
-    r.innerHTML = `<span>${w.e}</span><div class="track"><div class="fill"></div></div><b>${counts[i]}</b>`;
-    bars.append(r);
-    requestAnimationFrame(() => requestAnimationFrame(() => r.querySelector('.fill').style.width = (counts[i] / max * 100) + '%'));
+async function beginTurn(p) {
+  speaker = p; p.state = 'speaking'; p.el.classList.add('speaking'); relayout();
+  $('speakEmoji').textContent = p.animal;
+  $('speakTitle').textContent = `${p.name}, du bist dran!`;
+  buildBattery($('bigBattery'), async level => {
+    if (!busy) return; busy = false;
+    buildBattery($('bigBattery'), null);
+    $('levelText').textContent = LEVEL_TEXT[level - 1];
+    await fillAnimated($('bigBattery'), level);
+    await sleep(700);
+    $('speakOverlay').hidden = true;
+    p.energy = level; setBadge(p); p.wob.vel += .2; squeak(700, 1600, .2, .06);
+    updateMain();
   });
-  $('energyAvg').textContent = `Durchschnittliche Energie: ${avg.toFixed(1)} / 5`;
-  const ro = $('roster'); ro.textContent = '';
-  ps.forEach(p => { const li = document.createElement('li'); li.textContent = `${p.name} ${WEATHER[p.mood ?? 2].e}`; ro.append(li); });
-  confetti(140);
-}
-function forecastText(top, avg) {
-  const mood = [
-    'Strahlender Sonnenschein – nutzt die Gunst der Stunde!',
-    'Überwiegend heiter mit einzelnen Wolken.',
-    'Wechselhaft bewölkt – Pausen einplanen.',
-    'Leichter Regen – seid nett zueinander.',
-    'Gewitterwarnung! Blitzableiter (und Kaffee) bereithalten.',
-    'Sturmböen – haltet euch an der Agenda fest.',
-    'Regenbogen in Sicht – nach dem Schauer wird’s gut.',
-    'Nebelbänke – erst mal langsam starten.'
-  ][top];
-  const en = avg >= 4 ? 'Energie: Hochspannung ⚡' : avg >= 2.5 ? 'Energie: solide 🔋' : 'Energie: Sparmodus 🪫';
-  return `${mood} ${en}`;
-}
-function copySummary() {
-  const lines = ['Check-In Team-Wetter:', ...state.players.map(p => `${WEATHER[p.mood ?? 2].e} ${p.name} (Energie ${p.energy}/5)`), $('forecastText').textContent];
-  const text = lines.join('\n');
-  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
-    .then(() => flash('✔ Kopiert'), () => flash('Kopieren nicht möglich'));
-}
-function flash(t) { const b = $('copyBtn'); const o = '📋 Als Text kopieren'; b.textContent = t; setTimeout(() => b.textContent = o, 1500); }
-
-/* ---------- Confetti ---------- */
-const cv = $('confetti'), cx = cv.getContext('2d');
-let parts = [], raf = null;
-function sizeCv() { cv.width = innerWidth; cv.height = innerHeight; }
-addEventListener('resize', sizeCv); sizeCv();
-function confetti(n) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  for (let i = 0; i < n; i++) parts.push({
-    x: cv.width / 2 + (Math.random() - .5) * 200, y: cv.height * .4,
-    vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4,
-    s: 5 + Math.random() * 6, c: COLORS[i % COLORS.length], r: Math.random() * 6, vr: (Math.random() - .5) * .4, life: 120 + Math.random() * 60
-  });
-  if (!raf) raf = requestAnimationFrame(tick);
-}
-function tick() {
-  cx.clearRect(0, 0, cv.width, cv.height);
-  parts = parts.filter(p => p.life-- > 0 && p.y < cv.height + 20);
-  parts.forEach(p => {
-    p.vy += .35; p.x += p.vx; p.y += p.vy; p.r += p.vr;
-    cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r);
-    cx.fillStyle = p.c; cx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * .6); cx.restore();
-  });
-  raf = parts.length ? requestAnimationFrame(tick) : null;
+  paintBattery($('bigBattery'), 0);
+  $('speakOverlay').hidden = false;
+  busy = true; updateMain();
+  squeak(600, 1400, .2);
 }
 
-/* ---------- Wiring ---------- */
-function reset() {
-  clearInterval(state.timer); state.timer = null;
-  state.players.forEach(p => { p.done = false; p.mood = null; p.energy = 3; });
-  state.usedQuestions.clear(); state.current = null;
-  show('setup');
-}
-$('startBtn').onclick = () => {
-  state.players.forEach(p => { p.done = false; p.mood = null; p.energy = 3; });
-  openWheel();
+$('rerollBtn').onclick = async () => {
+  if (!speaker) return;
+  const p = speaker; p.state = 'waiting'; p.el.classList.remove('speaking'); speaker = null; relayout();
+  $('speakOverlay').hidden = true;
+  const others = players.filter(q => q.state === 'waiting' && q !== p);
+  const list = others.length ? others : [p];
+  const chosen = await spinWheel(list);
+  await beginTurn(chosen);
 };
-$('spinBtn').onclick = spin;
-$('rerollBtn').onclick = () => { $('question').textContent = pickQuestion(); $('rerollBtn').disabled = true; };
-$('timerBtn').onclick = toggleTimer;
-$('energy').oninput = updateEnergy;
-$('doneBtn').onclick = finishTurn;
-$('copyBtn').onclick = copySummary;
-$('againBtn').onclick = reset;
-$('restartBtn').onclick = () => { if (confirm('Check-In wirklich abbrechen?')) reset(); };
 
-renderChips();
-renderPills('categories', Object.keys(CATEGORIES), state.category, c => c, c => { state.category = c; store.set('category', c); });
-renderPills('timers', TIMERS, state.seconds, s => s ? s + ' s' : 'Ohne Timer', s => { state.seconds = s; store.set('seconds', s); });
-show('setup');
+$('mainBtn').onclick = pickNext;
+
+function showSummary() {
+  const done = players.filter(p => p.energy != null);
+  const avg = done.length ? done.reduce((s, p) => s + p.energy, 0) / done.length : 0;
+  const lvl = clamp(Math.round(avg), 1, 5);
+  buildBattery($('sumBattery'), null); paintBattery($('sumBattery'), lvl);
+  $('sumText').textContent = `Ø ${avg.toFixed(1)} von 5 – ${LEVEL_TEXT[lvl - 1]}`;
+  $('summaryOverlay').hidden = false;
+  squeak(500, 1800, .3, .07);
+}
+$('closeSum').onclick = () => $('summaryOverlay').hidden = true;
+$('againBtn').onclick = () => {
+  players.forEach(p => { p.state = 'waiting'; p.energy = null; p.el.classList.remove('done', 'speaking'); setBadge(p); });
+  speaker = null; started = false; busy = false; relayout(); updateMain();
+  $('summaryOverlay').hidden = true;
+};
+
+/* ---------- Seitenfeld ---------- */
+function renderPeople() {
+  const ul = $('people'); ul.textContent = '';
+  players.forEach(p => {
+    const li = document.createElement('li');
+    const em = document.createElement('span'); em.textContent = p.animal;
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p.name + (p.guest ? ' (Gast)' : '');
+    li.append(em, nm);
+    if (p.guest) {
+      const x = document.createElement('button');
+      x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', p.name + ' entfernen');
+      x.onclick = () => removePlayer(p);
+      li.append(x);
+    }
+    ul.append(li);
+  });
+}
+function removePlayer(p) {
+  if (p === speaker) return;
+  p.el.remove(); players.splice(players.indexOf(p), 1);
+  relayout(); renderPeople(); updateMain();
+}
+function togglePanel(open) {
+  const panel = $('panel');
+  const o = open ?? !panel.classList.contains('open');
+  panel.classList.toggle('open', o);
+  $('sideTab').setAttribute('aria-expanded', o);
+  squeak(o ? 700 : 500, o ? 1100 : 400, .1);
+}
+$('sideTab').onclick = () => togglePanel();
+$('addForm').onsubmit = e => {
+  e.preventDefault();
+  if (addPlayer($('addName').value, true)) $('addName').value = '';
+  else $('addName').select();
+};
+$('demoBtn').onclick = () => ['Mia', 'Jonas', 'Lea', 'Tom', 'Sara'].forEach((n, i) => setTimeout(() => addPlayer(n, true), i * 160));
+
+/* ---------- Login ---------- */
+$('loginName').value = store.get('name', '');
+$('loginForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('loginName').value.trim();
+  if (!name) return;
+  store.set('name', name);
+  $('login').hidden = true; $('stage').hidden = false;
+  addPlayer(name, false);
+  updateMain();
+  if (innerWidth > 900) togglePanel(true);
+};
+updateMain();
 })();

@@ -10,7 +10,7 @@ Aufbau: statische Seite (`index.html`, `style.css`, `app.js`) + Supabase (Datenb
 2. **Authentication → Sign In / Providers → „Allow anonymous sign-ins“** aktivieren.
 3. **SQL Editor:** Inhalt von `supabase/migrations/001_init.sql` einfügen und ausführen.
 4. **Project Settings → API:** `Project URL` und den `anon`-Schlüssel in `config.js` eintragen (nie den `service_role`-Schlüssel).
-5. **Hosting (GitHub Pages):** Repo → Settings → Pages → Source „GitHub Actions“. Der Workflow `pages.yml` veröffentlicht bei jedem Push auf `main`.
+5. **Hosting (GitHub Pages):** Repo → Settings → Pages → Source „GitHub Actions“. Der Workflow `pages.yml` veröffentlicht bei jedem Push auf `main` (und auf den Standard-Branch dieses Repos).
 6. **Wachhalten:** Repo → Settings → Secrets and variables → Actions: `SUPABASE_URL` und `SUPABASE_ANON_KEY` anlegen (der kostenlose Tarif pausiert sonst nach ca. 7 Tagen Inaktivität; `keepalive.yml` pingt wöchentlich).
 7. Optional: Erweiterung `pg_cron` aktivieren und den Befehl am Ende der Migration ausführen, damit alte Räume automatisch gelöscht werden.
 

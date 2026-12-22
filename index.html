@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Check-In Arena</title>
+<title>Check-In by Andy R</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <h1 id="logo" aria-label="Check-In Arena"></h1>
+  <h1 id="logo" aria-label="Check-In by Andy R"></h1>
   <div class="tools">
-    <span class="tag">Demo · lokal</span>
+    <button id="shareBtn" class="tag tagBtn" hidden title="Einladungslink kopieren">Raum <b id="roomCode"></b> 🔗</button>
     <button id="soundBtn" class="icon" aria-label="Ton an oder aus">🔊</button>
   </div>
 </header>
@@ -21,13 +21,16 @@
     <div class="hero" aria-hidden="true"><span>🦊</span><span>🐼</span><span>🐸</span></div>
     <h2>Wie heißt du?</h2>
     <input id="loginName" type="text" maxlength="24" placeholder="Dein Name" autocomplete="off" aria-label="Dein Name" required>
-    <button class="big" type="submit">Los geht's</button>
+    <input id="loginRoom" type="text" maxlength="8" placeholder="Raumcode (leer = neuer Raum)" autocomplete="off" aria-label="Raumcode" style="text-transform:uppercase">
+    <button id="loginBtn" class="big" type="submit">Neuen Raum starten</button>
+    <p id="loginMsg" class="hint" role="status"></p>
   </form>
 </section>
 
 <!-- STAGE -->
 <main id="stage" hidden>
   <div id="arena"></div>
+  <div id="turnBanner" class="turnBanner" hidden></div>
 
   <button id="sideTab" class="sideTab" aria-expanded="false" aria-controls="panel">＋ Person</button>
   <aside id="panel" class="panel" aria-label="Personen in der Session">
@@ -41,11 +44,19 @@
       <button type="submit" class="small">＋</button>
     </form>
     <p class="hint">Für alle, die kein eigenes Gerät haben.</p>
-    <button id="demoBtn" class="ghost small">🎲 Beispielpersonen</button>
+    <button id="demoBtn" class="ghost small">🎲 Beispielgäste</button>
   </aside>
 
-  <div class="dock"><button id="mainBtn" class="big"></button></div>
+  <div class="dock">
+    <div class="dockExtra" id="dockExtra" hidden>
+      <button id="dockReroll" class="ghost small">Nicht da? Nochmal drehen</button>
+      <button id="dockSkip" class="ghost small">Überspringen</button>
+    </div>
+    <button id="mainBtn" class="big"></button>
+  </div>
 </main>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <!-- WHEEL -->
 <div id="wheelOverlay" class="overlay" hidden>
@@ -58,7 +69,7 @@
   </div>
 </div>
 
-<!-- SPEAK CARD -->
+<!-- SPEAK CARD (nur auf dem Gerät der Person, die dran ist) -->
 <div id="speakOverlay" class="overlay" hidden>
   <div class="speakCard" role="dialog" aria-modal="true" aria-labelledby="speakTitle">
     <div id="speakEmoji" class="speakEmoji" aria-hidden="true"></div>
@@ -87,6 +98,8 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

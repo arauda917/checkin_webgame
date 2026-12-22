@@ -372,14 +372,29 @@ function removePlayer(p) {
   p.el.remove(); players.splice(players.indexOf(p), 1);
   relayout(); renderPeople(); updateMain();
 }
+const PANEL_AUTO_CLOSE_MS = 10000;
+let panelTimer = null;
+const panelOpen = () => $('panel').classList.contains('open');
+function armPanelTimer() {
+  clearTimeout(panelTimer);
+  panelTimer = setTimeout(() => togglePanel(false), PANEL_AUTO_CLOSE_MS);
+}
 function togglePanel(open) {
   const panel = $('panel');
-  const o = open ?? !panel.classList.contains('open');
+  const o = open ?? !panelOpen();
+  clearTimeout(panelTimer);
+  if (o === panelOpen()) { if (o) armPanelTimer(); return; }
   panel.classList.toggle('open', o);
   $('sideTab').setAttribute('aria-expanded', o);
+  if (o) armPanelTimer();
   squeak(o ? 700 : 500, o ? 1100 : 400, .1);
 }
 $('sideTab').onclick = () => togglePanel();
+$('panelClose').onclick = () => togglePanel(false);
+// Klick auf die Arena schließt das Seitenfeld; Eingaben im Feld verlängern die 10 Sekunden
+arena.addEventListener('pointerdown', () => { if (panelOpen()) togglePanel(false); });
+['pointerdown', 'keydown', 'focusin'].forEach(ev =>
+  $('panel').addEventListener(ev, () => { if (panelOpen()) armPanelTimer(); }));
 $('addForm').onsubmit = e => {
   e.preventDefault();
   if (addPlayer($('addName').value, true)) $('addName').value = '';

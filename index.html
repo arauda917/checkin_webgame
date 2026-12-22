@@ -31,7 +31,10 @@
 
   <button id="sideTab" class="sideTab" aria-expanded="false" aria-controls="panel">＋ Person</button>
   <aside id="panel" class="panel" aria-label="Personen in der Session">
-    <h3>In der Session</h3>
+    <div class="panelHead">
+      <h3>In der Session</h3>
+      <button id="panelClose" type="button" class="icon small panelClose" aria-label="Seitenfeld schließen">×</button>
+    </div>
     <ul id="people" class="people"></ul>
     <form id="addForm" class="addForm">
       <input id="addName" type="text" maxlength="24" placeholder="Weitere Person hinzufügen" autocomplete="off" aria-label="Name der weiteren Person">

@@ -3,5 +3,5 @@
 // Niemals den "service_role"-Schlüssel hier eintragen.
 window.CHECKIN_CONFIG = {
   SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: ""
+  SUPABASE_ANON_KEY: "sb_publishable_JXyAtCs4z92kE4nHafzjAA_BkuT3ifX"
 };

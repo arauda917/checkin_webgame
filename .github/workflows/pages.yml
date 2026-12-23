@@ -21,7 +21,7 @@ jobs:
       - name: Nur die App-Dateien veröffentlichen
         run: |
           mkdir site
-          cp index.html style.css app.js config.js site/
+          cp index.html style.css config.js sound.js animals.js jelly.js scene.js app.js site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -2,7 +2,18 @@
 
 Spielerischer Meeting-Check-in für mehrere Geräte: Jede Person gibt ihren Namen ein, bekommt ein zufälliges Tier, das Glücksrad (Zufall vom Server) bestimmt, wer dran ist, und die Person klickt ihre Energie auf einer 5-stufigen Batterie. Erst wenn jemand dran ist, sehen es alle. Am Ende steht groß „Check-in vorbei“.
 
-Aufbau: statische Seite (`index.html`, `style.css`, `app.js`) + Supabase (Datenbank, anonyme Anmeldung, Realtime). Die Spiellogik und die Zugriffsregeln liegen als SQL-Funktionen in `supabase/migrations/001_init.sql`.
+Aufbau: statische Seite ohne Build-Schritt + Supabase (Datenbank, anonyme Anmeldung, Realtime).
+
+| Datei | Aufgabe |
+|---|---|
+| `app.js` | Spielablauf, Anmeldung, Glücksrad, Verbindung zu Supabase |
+| `jelly.js` | Weichkörper-Physik: Figuren platten sich beim Berühren ab und wölben sich aus |
+| `animals.js` | die 24 gezeichneten Tiere mit Mimik |
+| `scene.js` | Landschaft, Licht, Namensschilder, Mini-Batterien, Konfetti |
+| `sound.js` | alle Klänge, live im Browser erzeugt (keine Audiodateien) |
+
+Nach Änderungen an diesen Dateien in `index.html` die Versionsnummer hinter `?v=` erhöhen, sonst zeigen Browser noch kurz den alten Stand.
+ Die Spiellogik und die Zugriffsregeln liegen als SQL-Funktionen in `supabase/migrations/001_init.sql`.
 
 ## Einrichten
 

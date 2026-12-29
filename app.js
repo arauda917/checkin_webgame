@@ -150,6 +150,7 @@ function render(prev) {
   renderDock();
   renderSpeaker();
   renderSummary(prev);
+  sound.music(isCreator() && room.status !== 'finished');
 }
 
 /* ---------- Bühne und Figuren ---------- */

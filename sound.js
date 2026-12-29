@@ -5,6 +5,14 @@ CI.createSound = function (muted) {
   'use strict';
   let ac = null, bus = null, noiseBuf = null, fileBus = null;
   const files = {}, playing = new Set();           // eigene Aufnahmen und was davon gerade läuft
+  let musicEl = null, musicWanted = false, musicOut = null;   // Hintergrundmusik: sounds/music.mp3
+  function syncMusic() {
+    if (!musicEl) return;
+    if (!musicWanted || muted || !ac) { if (!musicEl.paused) musicEl.pause(); return; }
+    // über den Audiokontext, weil das iPhone die Lautstärke eines <audio>-Elements ignoriert
+    if (!musicOut) { musicOut = ac.createGain(); musicOut.gain.value = .18; ac.createMediaElementSource(musicEl).connect(musicOut); musicOut.connect(ac.destination); }
+    if (musicEl.paused) musicEl.play().catch(() => {});
+  }
   const MAX_SECONDS = { tick: .25, hover: .5, squish: .7, click: 1.5, finale: 20 };
   const LEVEL = { hover: .15, tick: .25, slide: .3, click: .35, squish: .35 };
   const lastPlayed = {};
@@ -143,7 +151,8 @@ CI.createSound = function (muted) {
 
   const api = {
     get muted() { return muted; },
-    set muted(v) { muted = v; if (v) api.stop(); },
+    set muted(v) { muted = v; if (v) api.stop(); syncMusic(); },
+    music(on) { musicWanted = on; syncMusic(); },
     stop(name) { for (const p of playing) if (!name || p.name === name) { try { p.s.stop(); } catch {} playing.delete(p); } },
     // sounds/list.json entsteht beim Veröffentlichen und nennt alle eigenen Dateien
     async load(dir = 'sounds/') {
@@ -153,6 +162,9 @@ CI.createSound = function (muted) {
         await Promise.all((await res.json()).map(async file => {
           const stem = file.replace(/\.[^.]+$/, '').trim().toLowerCase();        // "poke.mp3", "poke-2.mp3"
           const name = Object.keys(LIB).find(n => stem === n.toLowerCase() || new RegExp('^' + n + '[-_ ]\\d+$', 'i').test(stem));
+          if (/^(music|musik)$/.test(stem)) {
+            musicEl = new Audio(dir + encodeURIComponent(file)); musicEl.loop = true; loaded.push(file); syncMusic(); return;
+          }
           if (!name) return;
           try {
             const data = await (await fetch(dir + encodeURIComponent(file), { cache: 'no-cache' })).arrayBuffer();
@@ -171,6 +183,7 @@ CI.createSound = function (muted) {
       try {
         if (!ac) setup(new (window.AudioContext || window.webkitAudioContext)());
         if (ac.state !== 'running') ac.resume();
+        syncMusic();
       } catch {}
     },
     play(name, arg) {

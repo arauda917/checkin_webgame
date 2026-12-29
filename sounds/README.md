@@ -26,6 +26,7 @@ Fehlt eine Datei, spielt das Spiel weiter den erzeugten Klang.
 | `energy4` | Energie gut drauf | 1 s |
 | `energy5` | Energie voll geladen | 1 bis 2 s |
 | `finale` | Check-in vorbei | bis 20 s |
+| `music` | Hintergrundmusik in Schleife, nur auf dem Gerät der Person, die den Raum erstellt hat | beliebig |
 
 Beispiel: `poke.mp3`. Mehrere Varianten heißen `poke-1.mp3`, `poke-2.mp3` usw., dann wird zufällig gewählt.
 

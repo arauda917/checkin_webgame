@@ -18,8 +18,11 @@ class Blob {
     this.path = this.path.bind(this); this.rad = this.rad.bind(this);
   }
   rad(th) { let k = (th / TAU % 1 + 1) % 1 * N; const i = Math.floor(k); k -= i; return this.r[i % N] * (1 - k) + this.r[(i + 1) % N] * k; }
-  path(c) {
-    const r = this.r; c.beginPath();
+  get rest() { return CI.shapeOf(this.key); }                         // Ruheform des Tiers
+  ext(nx, ny) { let k = (Math.atan2(ny, nx) / TAU + 1) % 1 * N; const i = Math.floor(k), s = this.rest; k -= i; return this.R * (s[i % N] * (1 - k) + s[(i + 1) % N] * k); }
+  path(c) { c.beginPath(); this.trace(c); }
+  trace(c) {
+    const r = this.r;
     for (let i = 0; i <= N; i++) {
       const a = i % N, b = (i + 1) % N, x = CT[a] * r[a], y = ST[a] * r[a], mx = (x + CT[b] * r[b]) / 2, my = (y + ST[b] * r[b]) / 2;
       i ? c.quadraticCurveTo(x, y, mx, my) : c.moveTo(mx, my);
@@ -59,10 +62,11 @@ class World {
     const seen = new Set();
     for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
       const a = B[i], b = B[j]; let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
-      const sum = a.R + b.R, reach = sum * 1.3;
-      if (d > reach) continue;
+      if (d > (a.R + b.R) * 1.65) continue;
       if (d < 1) { dx = Math.cos(a.seed); dy = Math.sin(a.seed); d = 1; }
-      const nx = dx / d, ny = dy / d, ma = a.R * a.R, mb = b.R * b.R, wa = 2 * mb / (ma + mb), wb = 2 * ma / (ma + mb);
+      const nx = dx / d, ny = dy / d, ea = a.ext(nx, ny), sum = ea + b.ext(-nx, -ny), reach = sum * 1.3;
+      if (d > reach) continue;
+      const ma = a.R * a.R, mb = b.R * b.R, wa = 2 * mb / (ma + mb), wb = 2 * ma / (ma + mb);
       const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
       // weiches Kissen schon vor der Berührung, dann zunehmend fester Gegendruck
       const near = (reach - d) / (reach - sum + sum * .3), over = sum - d;
@@ -71,8 +75,8 @@ class World {
       else f -= rv * 1.2 * near;
       f = Math.max(f, 0);
       a.ax -= nx * f * wa; a.ay -= ny * f * wa; b.ax += nx * f * wb; b.ay += ny * f * wb;
+      const ha = d * ea / sum, hb = d - ha; this.limit(a, nx, ny, ha); this.limit(b, -nx, -ny, hb);
       if (over > 0) {
-        const ha = d * a.R / sum, hb = d - ha; this.limit(a, nx, ny, ha); this.limit(b, -nx, -ny, hb);
         a.sq += over / sum; b.sq += over / sum;
         const key = a.seed + '|' + b.seed; seen.add(key);
         if (!this.touching.has(key) && rv < -40) {
@@ -85,8 +89,8 @@ class World {
 
     for (const b of B) {
       // Wände drücken genauso platt wie Nachbarn
-      for (const [nx, ny, d] of [[-1, 0, b.x - W.l], [1, 0, W.r - b.x], [0, -1, b.y - W.t], [0, 1, W.b - b.y]]) if (d < b.R) {
-        const o = b.R - d; b.ax -= nx * (90 * o + (b.vx * nx + b.vy * ny > 0 ? 9 * (b.vx * nx + b.vy * ny) : 0)); b.ay -= ny * (90 * o + (b.vx * nx + b.vy * ny > 0 ? 9 * (b.vx * nx + b.vy * ny) : 0));
+      for (const [nx, ny, d] of [[-1, 0, b.x - W.l], [1, 0, W.r - b.x], [0, -1, b.y - W.t], [0, 1, W.b - b.y]]) if (d < b.ext(nx, ny)) {
+        const o = b.ext(nx, ny) - d; b.ax -= nx * (90 * o + (b.vx * nx + b.vy * ny > 0 ? 9 * (b.vx * nx + b.vy * ny) : 0)); b.ay -= ny * (90 * o + (b.vx * nx + b.vy * ny > 0 ? 9 * (b.vx * nx + b.vy * ny) : 0));
         this.limit(b, nx, ny, Math.max(d, b.R * .45)); b.sq += o / b.R * .6;
       }
       // Der Mauszeiger ist ein weicher Finger: er drückt eine Delle und schiebt sanft
@@ -105,7 +109,7 @@ class World {
       b.press += (Math.min(b.sq, 1) - b.press) * h * 9;
 
       // Haut
-      const R = b.R, u = b.u, v = b.v, sp = Math.min(Math.hypot(b.vx, b.vy) / 2400, .24) * (this.calm ? .3 : 1), va = Math.atan2(b.vy, b.vx), c2 = Math.cos(2 * va), s2 = Math.sin(2 * va);
+      const R = b.R, S = b.rest, u = b.u, v = b.v, sp = Math.min(Math.hypot(b.vx, b.vy) / 2400, .24) * (this.calm ? .3 : 1), va = Math.atan2(b.vy, b.vx), c2 = Math.cos(2 * va), s2 = Math.sin(2 * va);
       let mean = 0; for (let i = 0; i < N; i++) mean += u[i]; mean /= N;
       let pull = 0, px = 0, py = 0;
       if (b.grab) { const dx = P.x - b.x, dy = P.y - b.y, d = Math.hypot(dx, dy); if (d > 1) { pull = clamp(d / R - .3, 0, 1) * .34; px = dx / d; py = dy / d; } }
@@ -117,7 +121,7 @@ class World {
         if (pull) { const q = CT[i] * px + ST[i] * py; tgt += R * pull * (q > 0 ? q * q * q * 1.25 : 0) - R * pull * .22; }
         if (b.dent) { const q = CT[i] * b.gx + ST[i] * b.gy; if (q > 0) tgt -= b.dent * Math.exp((q - 1) * 9); }
         let a = -ks * (cur - tgt) - cs * v[i] + kt * (pu + nx - 2 * cur) - 900 * mean - iner * (b.ax * CT[i] + b.ay * ST[i]) * .35;
-        const o = R + cur - b.lim[i]; if (o > 0) a -= 2400 * o + 26 * v[i];
+        const o = R * S[i] + cur - b.lim[i]; if (o > 0) a -= 2400 * o + 26 * v[i];
         v[i] += a * h; pu = cur; u[i] = clamp(cur + v[i] * h, -R * .6, R * .75);
       }
       // Gesicht und Ohren schwingen träge nach
@@ -132,11 +136,11 @@ class World {
 
   // Kontur und Gesichtsform für das nächste Bild berechnen
   shape(b, dt) {
-    const s = 2.4; let c1 = 0, s1 = 0, c2 = 0, s2 = 0;
+    const s = 2.4, S = b.rest; let c1 = 0, s1 = 0, c2 = 0, s2 = 0;
     for (let i = 0; i < N; i++) {
-      let r = Math.max(b.R + b.u[i], b.R * .3); const l = b.lim[i];
+      let r = Math.max(b.R * S[i] + b.u[i], b.R * .3); const l = b.lim[i];
       if (l < r + 14) { const m = Math.min(r, l); r = m - s * Math.log(Math.exp(-(r - m) / s) + Math.exp(-(l - m) / s)); }
-      b.r[i] = Math.max(r, 1); const e = (b.r[i] - b.R) / b.R;
+      b.r[i] = Math.max(r, 1); const e = (b.r[i] - b.R * S[i]) / b.R;
       c1 += e * CT[i]; s1 += e * ST[i]; c2 += e * (CT[i] * CT[i] - ST[i] * ST[i]); s2 += e * 2 * CT[i] * ST[i];
     }
     const k = 2 / N; c2 = clamp(c2 * k * .9, -.35, .35); s2 = clamp(s2 * k * .9, -.3, .3);
@@ -145,8 +149,9 @@ class World {
     if (T) { const dx = T.x - b.x, dy = T.y - b.y, d = Math.hypot(dx, dy) || 1, q = Math.min(1, d / 120); lx = dx / d * q; ly = dy / d * q; }
     else { lx = Math.sin(this.t * .5 + b.seed) * .7; ly = Math.sin(this.t * .37 + b.seed * 2) * .4; }
     const e = 1 - Math.exp(-dt * 9); b.look.x += (lx - b.look.x) * e; b.look.y += (ly - b.look.y) * e;
-    b.ox = clamp(c1 * k * b.R * .8 + b.fx + b.look.x * b.R * .07, -b.R * .3, b.R * .3);
-    b.oy = clamp(s1 * k * b.R * .8 + b.fy + b.look.y * b.R * .05, -b.R * .3, b.R * .3);
+    b.ox = clamp(c1 * k * b.R * .8 + b.fx + b.look.x * b.R * .12, -b.R * .3, b.R * .3);
+    b.oy = clamp(s1 * k * b.R * .8 + b.fy + b.look.y * b.R * .08, -b.R * .3, b.R * .3);
+    const wig = Math.min(1, Math.hypot(b.vx, b.vy) / 160 + Math.abs(b.vflop) * .35); b.wig = Math.max(wig, (b.wig || 0) - dt * 1.4);
     b.blinkAt -= dt; if (b.blinkAt < -.16) b.blinkAt = 1.6 + Math.random() * 4.5;
   }
   drawBlob(c, b, dt) {
@@ -167,8 +172,7 @@ CI.Portrait = class {
   }
   frame(dt) {
     this.w.update(dt); const c = this.c, d = this.d; c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, this.size, this.size);
-    c.fillStyle = 'rgba(35,45,55,.14)'; c.beginPath(); c.ellipse(this.size / 2, this.size * .885, this.b.R * .75, this.b.R * .12, 0, 0, TAU); c.fill();
-    this.w.drawBlob(c, this.b, dt);
+    CI.drawWiggle(c, this.b); this.w.drawBlob(c, this.b, dt);
   }
 };
 // Standbild, z. B. für das Glücksrad

@@ -9,7 +9,8 @@ Aufbau: statische Seite ohne Build-Schritt + Supabase (Datenbank, anonyme Anmeld
 | `app.js` | Spielablauf, Anmeldung, Glücksrad, Verbindung zu Supabase |
 | `jelly.js` | Weichkörper-Physik: Figuren platten sich beim Berühren ab und wölben sich aus |
 | `animals.js` | die 24 gezeichneten Tiere mit Mimik |
-| `scene.js` | Landschaft, Licht, Namensschilder, Mini-Batterien, Konfetti |
+| `scene.js` | Hintergrund mit Blättern, Namensschilder, Mini-Batterien, Konfetti |
+| `fonts/` | Schrift „Baloo 2“ (freie Lizenz, siehe `OFL.txt`) |
 | `sound.js` | alle Klänge, live im Browser erzeugt (keine Audiodateien) |
 
 Nach Änderungen an diesen Dateien in `index.html` die Versionsnummer hinter `?v=` erhöhen, sonst zeigen Browser noch kurz den alten Stand.

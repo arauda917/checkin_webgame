@@ -22,6 +22,7 @@ jobs:
         run: |
           mkdir site
           cp index.html style.css config.js sound.js animals.js jelly.js scene.js app.js site/
+          cp -r fonts site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

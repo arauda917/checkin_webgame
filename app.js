@@ -11,7 +11,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const LEVEL_COLORS = CI.LEVEL_COLORS;
-const LEVEL_TEXT = ['Fast leer 🪫', 'Eher müde', 'Geht so', 'Gut drauf', 'Voll geladen ⚡'];
+const LEVEL_TEXT = ['Fast leer', 'Eher müde', 'Geht so', 'Gut drauf', 'Voll geladen'];
 const ERRORS = {
   name_taken: 'Dieser Name ist in dem Raum schon vergeben.',
   invalid_name: 'Bitte einen Namen mit 1 bis 24 Zeichen eingeben.',
@@ -30,7 +30,7 @@ const ERRORS = {
 const sound = CI.createSound(store.get('muted', false));
 const play = (name, arg) => sound.play(name, arg);
 ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, () => sound.unlock(), { capture: true, passive: true }));
-const paintSound = () => { $('soundBtn').textContent = sound.muted ? '🔇' : '🔊'; $('soundBtn').setAttribute('aria-pressed', String(!sound.muted)); };
+const paintSound = () => { $('soundBtn').classList.toggle('muted', sound.muted); $('soundBtn').setAttribute('aria-pressed', String(!sound.muted)); };
 paintSound();
 $('soundBtn').onclick = () => { sound.muted = !sound.muted; store.set('muted', sound.muted); paintSound(); play('poke'); };
 
@@ -283,7 +283,7 @@ requestAnimationFrame(frame);
 addEventListener('resize', relayout);
 
 function showDecor() {
-  const n = scene.W < 700 ? 6 : 10, keys = [...CI.animalKeys].sort(() => Math.random() - .5).slice(0, n);
+  const n = scene.W < 700 ? 6 : 8, keys = [...CI.animalKeys].sort(() => Math.random() - .5).slice(0, n);
   decor = keys.map(key => world.add({ key, x: Math.random() * scene.W, y: Math.random() * scene.H, mood: Math.random() < .5 ? 5 : 4 }));
   relayout(); decor.forEach(b => { b.x = b.home ? b.home.x : b.x; b.y = b.home ? b.home.y : b.y; });
 }
@@ -328,51 +328,45 @@ async function fillAnimated(container, level) {
 
 /* ---------- Glücksrad (das Ergebnis kommt vom Server) ---------- */
 const wheel = $('wheel'), wctx = wheel.getContext('2d');
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, INK = '#5c3a36', SEG = ['#ffe0b8', '#dfe0a0', '#fbc9bb', '#fbdc92', '#cfe0dc'];
 let rotation = 0, disc = null, flap = 0, vflap = 0;
 function buildDisc(list) {
   const n = list.length, W = wheel.width, R = W / 2 - 46, seg = TAU / n;
   disc = document.createElement('canvas'); disc.width = disc.height = W;
   const c = disc.getContext('2d'); c.translate(W / 2, W / 2);
   list.forEach((p, i) => {
-    const col = CI.animalColor(p.animal), g = c.createRadialGradient(0, 0, 40, 0, 0, R);
-    g.addColorStop(0, CI.tint(col, .72)); g.addColorStop(.7, CI.tint(col, i % 2 ? .5 : .36)); g.addColorStop(1, CI.tint(col, i % 2 ? .3 : .16));
-    c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R, i * seg, (i + 1) * seg); c.closePath(); c.fillStyle = g; c.fill();
-    if (n > 1) { c.strokeStyle = '#fffdf9'; c.lineWidth = 7; c.lineJoin = 'round'; c.stroke(); }
+    const col = SEG[i % SEG.length === 0 && i === n - 1 && n > 1 ? 2 : i % SEG.length];
+    c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R, i * seg, (i + 1) * seg); c.closePath(); c.fillStyle = col; c.fill();
+    if (n > 1) { c.strokeStyle = INK; c.lineWidth = 7; c.lineJoin = 'round'; c.stroke(); }
     c.save(); c.rotate(i * seg + seg / 2);
     const size = clamp(2 * R * .76 * Math.sin(Math.min(seg, Math.PI * .5) / 2) * 1.5, 84, 270);
     c.save(); c.translate(R - size * .46, 0); c.rotate(Math.PI / 2); c.drawImage(CI.sticker(p.animal, Math.round(size)), -size / 2, -size / 2); c.restore();
     const fs = clamp(size * .26, 26, 46), room = R - size * .86 - 68;
-    c.font = `800 ${fs}px ui-rounded,"SF Pro Rounded",system-ui,sans-serif`; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillStyle = '#2f3a3d';
+    c.font = `700 ${fs * 1.12}px ${CI.FONT}`; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillStyle = INK;
     let t = p.name; for (let k = p.name.length - 1; k > 1 && c.measureText(t).width > room; k--) t = p.name.slice(0, k).trimEnd() + '…';
     c.fillText(t, R - size * .86, 0); c.restore();
   });
-  const g = c.createRadialGradient(0, 0, R * .75, 0, 0, R); g.addColorStop(0, 'rgba(30,45,55,0)'); g.addColorStop(1, 'rgba(30,45,55,.22)');
-  c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill();
 }
 function drawWheel(now, win) {
   const c = wctx, W = wheel.width, R = W / 2 - 46;
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, W); c.translate(W / 2, W / 2);
   // Rand mit Lämpchen
-  const g = c.createLinearGradient(0, -W / 2, 0, W / 2); g.addColorStop(0, '#6fa19c'); g.addColorStop(1, '#3a6562');
-  c.fillStyle = g; c.beginPath(); c.arc(0, 0, W / 2 - 6, 0, TAU); c.fill();
+  c.fillStyle = '#fb9d55'; c.strokeStyle = INK; c.lineWidth = 8; c.beginPath(); c.arc(0, 0, W / 2 - 6, 0, TAU); c.fill(); c.stroke();
   for (let i = 0; i < 24; i++) {
     const a = i / 24 * TAU, on = win ? Math.floor(now / 130) % 2 === i % 2 : (i + Math.floor(now / 90)) % 4 === 0;
-    c.fillStyle = on ? '#fff3c4' : '#c9b77c'; c.beginPath(); c.arc(Math.cos(a) * (W / 2 - 25), Math.sin(a) * (W / 2 - 25), on ? 11 : 8.5, 0, TAU); c.fill();
+    c.fillStyle = on ? '#fffaf0' : '#e07f3c'; c.beginPath(); c.arc(Math.cos(a) * (W / 2 - 27), Math.sin(a) * (W / 2 - 27), on ? 11 : 9, 0, TAU); c.fill();
   }
   c.save(); c.rotate(rotation); c.drawImage(disc, -W / 2, -W / 2); c.restore();
-  // Glanz auf der Scheibe und Nabe
-  const s = c.createLinearGradient(0, -R, 0, R * .2); s.addColorStop(0, 'rgba(255,255,255,.34)'); s.addColorStop(1, 'rgba(255,255,255,0)');
-  c.fillStyle = s; c.beginPath(); c.ellipse(0, -R * .42, R * .78, R * .5, 0, 0, TAU); c.fill();
-  c.fillStyle = 'rgba(30,45,55,.22)'; c.beginPath(); c.arc(0, 8, 62, 0, TAU); c.fill();
-  const h = c.createRadialGradient(-18, -22, 6, 0, 0, 60); h.addColorStop(0, '#fff'); h.addColorStop(1, '#e3dccb'); c.fillStyle = h; c.beginPath(); c.arc(0, 0, 58, 0, TAU); c.fill();
+  c.strokeStyle = INK; c.lineWidth = 8; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.stroke();
+  c.fillStyle = '#fffaf0'; c.lineWidth = 7; c.beginPath(); c.arc(0, 0, 56, 0, TAU); c.fill(); c.stroke();
+  c.fillStyle = '#f7c650'; c.lineWidth = 6; c.beginPath(); c.arc(0, 0, 24, 0, TAU); c.fill(); c.stroke();
 }
 function segAtPointer(n) {
   const seg = TAU / n, a = ((-Math.PI / 2 - rotation) % TAU + TAU) % TAU;
   return Math.floor(a / seg);
 }
 async function spinWheel(list, winnerId) {
-  buildDisc(list); $('reveal').hidden = true; $('pointer').hidden = false; $('wheelTitle').textContent = 'Wer ist als Nächstes dran?';
+  buildDisc(list); $('reveal').hidden = true; $('pointer').toggleAttribute('hidden', false); $('wheelTitle').textContent = 'Wer ist als Nächstes dran?';
   drawWheel(0); $('wheelOverlay').hidden = false; play('windup');
   const n = list.length, seg = TAU / n, win = Math.max(0, list.findIndex(p => p.id === winnerId));
   const jitter = (Math.random() - .5) * seg * .55;
@@ -403,7 +397,7 @@ async function spinWheel(list, winnerId) {
   });
   // Auflösung: Das Tier springt groß aus dem Rad
   const w = list[win]; play('winner'); drawWheel(0, true);
-  $('pointer').hidden = true; $('wheelTitle').textContent = 'Und dran ist …'; $('revealName').textContent = w.name; $('reveal').hidden = false;
+  $('pointer').toggleAttribute('hidden', true); $('wheelTitle').textContent = 'Und dran ist …'; $('revealName').textContent = w.name; $('reveal').hidden = false;
   const box = $('reveal').getBoundingClientRect(), wrap = $('reveal').offsetWidth;
   const star = new CI.Portrait($('revealCv'), Math.round(wrap * .62)); star.b.key = w.animal; star.b.mood = 5; portraits.add(star);
   setTimeout(() => star.b.hop(.9), 260); setTimeout(() => star.b.hop(.7), 900);
@@ -627,5 +621,6 @@ async function boot() {
     catch (err) { $('loginMsg').textContent = errText(err); $('loginBtn').disabled = false; }
   }
 }
+document.fonts?.load?.('700 20px "Baloo 2"');
 boot();
 })();

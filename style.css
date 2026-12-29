@@ -18,7 +18,7 @@ h2,h3,p{margin:0}
 #world.hold{cursor:grabbing}
 #fx{pointer-events:none;z-index:40}
 
-.top{position:absolute;left:0;right:0;top:0;z-index:8;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none;
+.top{position:absolute;left:0;right:0;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none;
   padding:calc(10px + var(--sat)) calc(14px + var(--sar)) 10px calc(16px + var(--sal))}
 #logo{margin:0;font-size:clamp(.82rem,4.2vw,1.45rem);font-weight:800;color:var(--onbg);display:flex;white-space:nowrap;letter-spacing:-.01em}
 #logo span{display:inline-block;animation:bob 2.6s ease-in-out infinite}
@@ -40,7 +40,7 @@ button.small{padding:8px 16px;font-size:1rem}
 .chip b{letter-spacing:.08em}
 .chip.icon{min-width:46px;min-height:40px;padding:4px 9px;font-size:1.3rem;line-height:1}
 .chip svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
-.chip .f{fill:#f7c650}.chip .off,.chip.muted .on{display:none}.chip.muted .off{display:inline}
+.chip .f{fill:#f7c650}.chip.music{min-width:46px;min-height:40px}.chip.music:not(.muted){background:var(--accent2)}.chip .off,.chip.muted .on{display:none}.chip.muted .off{display:inline}
 
 ::placeholder{color:#9a7466;opacity:1}
 /* 16px sind Pflicht: darunter zoomt Safari auf dem iPhone beim Tippen hinein */
@@ -78,7 +78,7 @@ input[type=text]:focus{outline:none;background:#fff;box-shadow:0 0 0 4px var(--a
 .addForm button,#panelClose{font-size:1.6rem;line-height:1}
 
 .overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:var(--dim);animation:fade .25s both;
-  padding:calc(12px + var(--sat)) 14px calc(12px + var(--sab))}
+  padding:calc(62px + var(--sat)) 14px calc(12px + var(--sab))}
 .overlay .card{box-shadow:0 7px 0 var(--ink)}
 .overlay.light{background:transparent;pointer-events:none}
 .overlay.light .card{pointer-events:auto}
@@ -116,5 +116,6 @@ input[type=text]:focus{outline:none;background:#fff;box-shadow:0 0 0 4px var(--a
 
 .toast{position:fixed;left:50%;translate:-50% 0;bottom:calc(110px + var(--sab));z-index:45;background:var(--ink);color:#fff4e1;padding:11px 20px;border-radius:22px;font-weight:700;width:max-content;max-width:90vw;text-align:center;box-shadow:var(--shadow);animation:jelly .6s both}
 @media (max-width:700px){.wide{display:none}.chip{padding-inline:11px}.tools{gap:6px}.sideTab{top:calc(62px + var(--sat));padding-block:9px;font-size:.92rem}.turnBanner{max-width:calc(100vw - 236px);padding-inline:14px}.panel{bottom:calc(20px + var(--sab))}}
+@media (max-width:440px){.top{padding-left:calc(10px + var(--sal));padding-right:calc(10px + var(--sar));gap:4px}.tools{gap:5px}#shareBtn svg{display:none}#shareBtn{padding-inline:9px}.chip.icon,.chip.music{min-width:40px;padding-inline:7px}#logo{font-size:clamp(.74rem,3.7vw,1rem)}}
 @media (max-height:640px){#speakCv{display:none}.battery .cell{height:26px}}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition-duration:.01ms!important}}

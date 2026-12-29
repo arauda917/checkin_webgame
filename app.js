@@ -32,8 +32,26 @@ const play = (name, arg) => sound.play(name, arg);
 ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, () => sound.unlock(), { capture: true, passive: true }));
 const paintSound = () => { $('soundBtn').classList.toggle('muted', sound.muted); $('soundBtn').setAttribute('aria-pressed', String(!sound.muted)); };
 paintSound();
-sound.load();
-$('soundBtn').onclick = () => { sound.muted = !sound.muted; store.set('muted', sound.muted); paintSound(); play('poke'); };
+CI.sound = sound;
+
+/* ---------- Musik ---------- */
+let musicPref = store.get('music', null);          // null = noch nie angefasst
+// Ohne eigene Wahl spielt sie nur bei der Person, die den Raum erstellt hat, damit nicht alle Geräte gleichzeitig dudeln
+const musicOn = () => musicPref ?? !!isCreator();
+function paintMusic() {
+  const b = $('musicBtn'), audible = musicOn() && !sound.muted;
+  b.hidden = !(sound.hasMusic && snap);
+  b.classList.toggle('muted', !audible); b.setAttribute('aria-pressed', String(audible));
+  b.title = audible ? 'Musik ausblenden' : 'Musik einblenden';
+  sound.music(!!snap && musicOn());
+}
+sound.load().then(paintMusic);
+$('musicBtn').onclick = () => {
+  const turnOn = !(musicOn() && !sound.muted);
+  if (turnOn && sound.muted) { sound.muted = false; store.set('muted', false); paintSound(); }
+  musicPref = turnOn; store.set('music', turnOn); paintMusic();
+};
+$('soundBtn').onclick = () => { sound.muted = !sound.muted; store.set('muted', sound.muted); paintSound(); paintMusic(); play('poke'); };
 
 /* ---------- Handy: kein versehentliches Zoomen oder Verrutschen ---------- */
 // iOS ignoriert "user-scalable=no", deshalb werden Zoom-Gesten hier zusätzlich abgefangen.
@@ -150,7 +168,7 @@ function render(prev) {
   renderDock();
   renderSpeaker();
   renderSummary(prev);
-  sound.music(isCreator() && room.status !== 'finished');
+  paintMusic();
 }
 
 /* ---------- Bühne und Figuren ---------- */
@@ -467,7 +485,7 @@ async function pickLevel(level) {
 
 function renderSummary(prev) {
   const { room, list } = snap;
-  if (room.status !== 'finished') { summaryShown = false; summaryDismissed = false; $('summaryOverlay').hidden = true; danceUntil = 0; sound.stop('finale'); return; }
+  if (room.status !== 'finished') { summaryShown = false; summaryDismissed = false; $('summaryOverlay').hidden = true; danceUntil = 0; sound.stop('finale'); sound.duck(0); return; }
   if (summaryShown) return;
   summaryShown = true;
   const rated = list.filter(p => p.energy != null);
@@ -478,7 +496,7 @@ function renderSummary(prev) {
   $('againBtn').hidden = !isCreator();
   const show = () => {
     if (!snap || snap.room.status !== 'finished') return;
-    $('summaryOverlay').hidden = false; relayout(); play('finale'); scene.rain(110);
+    $('summaryOverlay').hidden = false; relayout(); sound.duck(7); play('finale'); scene.rain(110);
     if (!reduce) { nextBeat = performance.now(); danceUntil = nextBeat + 4600; }
   };
   prev && prev.room.status === 'running' ? setTimeout(show, 2200) : show();   // Batterie des Letzten kurz sichtbar lassen
@@ -502,7 +520,7 @@ const doReroll = () => act(async () => {
 $('rerollBtn').onclick = doReroll;
 $('dockReroll').onclick = doReroll;
 $('dockSkip').onclick = () => { play('wah'); return act(() => rpc('skip_current', { p_code: code, p_expected_turn: snap.room.turn_no })); };
-$('closeSum').onclick = () => { sound.stop('finale'); play('click'); $('summaryOverlay').hidden = true; summaryDismissed = true; renderDock(); };
+$('closeSum').onclick = () => { sound.stop('finale'); sound.duck(0); play('click'); $('summaryOverlay').hidden = true; summaryDismissed = true; renderDock(); };
 $('againBtn').onclick = () => act(async () => { await rpc('restart_room', { p_code: code }); $('summaryOverlay').hidden = true; });
 
 /* ---------- Seitenfeld ---------- */

@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#4b3835" media="(prefers-color-scheme: dark)">
 <title>Check-In by Andy R</title>
 <link rel="preload" href="fonts/baloo2.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=3.2">
+<link rel="stylesheet" href="style.css?v=3.3">
 </head>
 <body>
 <canvas id="world" aria-hidden="true"></canvas>
@@ -17,6 +17,7 @@
   <div class="tools">
     <button id="shareBtn" class="chip" hidden title="Einladungslink kopieren"><span class="wide">Raum </span><b id="roomCode"></b> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14.2a4 4 0 0 0 5.7.2l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 9.8a4 4 0 0 0-5.7-.2l-3 3A4 4 0 0 0 11 18.300l1.200-1.200"/></svg></button>
     <button id="soundBtn" class="chip icon" aria-label="Ton an oder aus"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M3.5 9.5h3.6L12 5.2v13.6l-4.9-4.3H3.5z"/><path class="on" d="M15.3 9.2c1.4 1.6 1.4 4 0 5.6M18 6.8c2.8 3 2.8 7.4 0 10.4"/><path class="off" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg></button>
+    <button id="musicBtn" class="chip music muted" hidden aria-label="Hintergrundmusik" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5V5.5l11-2v12"/><ellipse class="f" cx="6.300" cy="17.5" rx="2.8" ry="2.400"/><ellipse class="f" cx="17.3" cy="15.500" rx="2.8" ry="2.4"/><path class="off" d="M3 3l18 18"/></svg><span class="wide">Musik</span></button>
   </div>
 </header>
 
@@ -99,11 +100,11 @@
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=3.2"></script>
-<script src="sound.js?v=3.2"></script>
-<script src="animals.js?v=3.2"></script>
-<script src="jelly.js?v=3.2"></script>
-<script src="scene.js?v=3.2"></script>
-<script src="app.js?v=3.2"></script>
+<script src="config.js?v=3.3"></script>
+<script src="sound.js?v=3.3"></script>
+<script src="animals.js?v=3.3"></script>
+<script src="jelly.js?v=3.3"></script>
+<script src="scene.js?v=3.3"></script>
+<script src="app.js?v=3.3"></script>
 </body>
 </html>

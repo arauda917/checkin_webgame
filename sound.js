@@ -5,13 +5,28 @@ CI.createSound = function (muted) {
   'use strict';
   let ac = null, bus = null, noiseBuf = null, fileBus = null;
   const files = {}, playing = new Set();           // eigene Aufnahmen und was davon gerade läuft
-  let musicEl = null, musicWanted = false, musicOut = null;   // Hintergrundmusik: sounds/music.mp3
+  // Hintergrundmusik (sounds/music.mp3): eine Endlosschleife, die nur ein- und ausgeblendet wird
+  const MUSIC_LOUDNESS = .019;                     // mittlere Lautstärke, bewusst leise
+  let music = null, musicWanted = false, musicSrc = null, musicOut = null, duckUntil = 0, duckTimer = null;
+  function prepareMusic(buf) {
+    const x = buf.getChannelData(0); let e = 0, first = 0, last = x.length - 1;
+    for (let i = 0; i < x.length; i++) e += x[i] * x[i];
+    while (first < last && Math.abs(x[first]) < .003) first++;
+    while (last > first && Math.abs(x[last]) < .003) last--;
+    const rms = Math.sqrt(e / x.length);
+    return rms < .0005 ? null : { buf, from: first / buf.sampleRate, to: (last + 1) / buf.sampleRate, gain: Math.min(1, MUSIC_LOUDNESS / rms) };
+  }
   function syncMusic() {
-    if (!musicEl) return;
-    if (!musicWanted || muted || !ac) { if (!musicEl.paused) musicEl.pause(); return; }
-    // über den Audiokontext, weil das iPhone die Lautstärke eines <audio>-Elements ignoriert
-    if (!musicOut) { musicOut = ac.createGain(); musicOut.gain.value = .18; ac.createMediaElementSource(musicEl).connect(musicOut); musicOut.connect(ac.destination); }
-    if (musicEl.paused) musicEl.play().catch(() => {});
+    if (!music || !ac) return;
+    const on = musicWanted && !muted && Date.now() >= duckUntil;
+    if (!musicSrc) {
+      if (!on) return;
+      musicOut = ac.createGain(); musicOut.gain.value = 0; musicOut.connect(ac.destination);
+      musicSrc = ac.createBufferSource(); musicSrc.buffer = music.buf; musicSrc.loop = true; musicSrc.loopStart = music.from; musicSrc.loopEnd = music.to;
+      musicSrc.connect(musicOut); musicSrc.start(0, music.from);
+    }
+    const g = musicOut.gain, now = ac.currentTime;
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(on ? music.gain : 0, now + (on ? 1.5 : .8));
   }
   const MAX_SECONDS = { tick: .25, hover: .5, squish: .7, click: 1.5, finale: 20 };
   const LEVEL = { hover: .15, tick: .25, slide: .3, click: .35, squish: .35 };
@@ -152,7 +167,11 @@ CI.createSound = function (muted) {
   const api = {
     get muted() { return muted; },
     set muted(v) { muted = v; if (v) api.stop(); syncMusic(); },
-    music(on) { musicWanted = on; syncMusic(); },
+    get hasMusic() { return !!music; },
+    music(on) { if (on !== musicWanted) { musicWanted = on; syncMusic(); } },
+    // Musik kurz zurücknehmen, z. B. während der Schlussmelodie
+    duck(seconds) { clearTimeout(duckTimer); duckUntil = seconds ? Date.now() + seconds * 1000 : 0; syncMusic(); if (seconds) duckTimer = setTimeout(syncMusic, seconds * 1000 + 30); },
+    musicState: () => ({ loaded: !!music, wanted: musicWanted, running: !!musicSrc, gain: musicOut ? +musicOut.gain.value.toFixed(3) : 0, from: music && +music.from.toFixed(2), to: music && +music.to.toFixed(2) }),
     stop(name) { for (const p of playing) if (!name || p.name === name) { try { p.s.stop(); } catch {} playing.delete(p); } },
     // sounds/list.json entsteht beim Veröffentlichen und nennt alle eigenen Dateien
     async load(dir = 'sounds/') {
@@ -162,13 +181,13 @@ CI.createSound = function (muted) {
         await Promise.all((await res.json()).map(async file => {
           const stem = file.replace(/\.[^.]+$/, '').trim().toLowerCase();        // "poke.mp3", "poke-2.mp3"
           const name = Object.keys(LIB).find(n => stem === n.toLowerCase() || new RegExp('^' + n + '[-_ ]\\d+$', 'i').test(stem));
-          if (/^(music|musik)$/.test(stem)) {
-            musicEl = new Audio(dir + encodeURIComponent(file)); musicEl.loop = true; loaded.push(file); syncMusic(); return;
-          }
-          if (!name) return;
+          const isMusic = /^(music|musik)$/.test(stem);
+          if (!name && !isMusic) return;
           try {
             const data = await (await fetch(dir + encodeURIComponent(file), { cache: 'no-cache' })).arrayBuffer();
-            const f = prepare(name, await decoder.decodeAudioData(data));
+            const buf = await decoder.decodeAudioData(data);
+            if (isMusic) { music = prepareMusic(buf); if (music) { loaded.push(file); syncMusic(); } return; }
+            const f = prepare(name, buf);
             if (f) { (files[name] ||= []).push(f); loaded.push(file); }
           } catch {}                                        // defekte Datei: der erzeugte Klang bleibt
         }));

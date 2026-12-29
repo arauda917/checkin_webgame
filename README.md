@@ -11,7 +11,8 @@ Aufbau: statische Seite ohne Build-Schritt + Supabase (Datenbank, anonyme Anmeld
 | `animals.js` | die 24 gezeichneten Tiere mit Mimik |
 | `scene.js` | Hintergrund mit Blättern, Namensschilder, Mini-Batterien, Konfetti |
 | `fonts/` | Schrift „Baloo 2“ (freie Lizenz, siehe `OFL.txt`) |
-| `sound.js` | alle Klänge, live im Browser erzeugt (keine Audiodateien) |
+| `sound.js` | Klänge, live im Browser erzeugt |
+| `sounds/` | eigene Audiodateien, die erzeugte Klänge ersetzen (siehe `sounds/README.md`) |
 
 Nach Änderungen an diesen Dateien in `index.html` die Versionsnummer hinter `?v=` erhöhen, sonst zeigen Browser noch kurz den alten Stand.
  Die Spiellogik und die Zugriffsregeln liegen als SQL-Funktionen in `supabase/migrations/001_init.sql`.

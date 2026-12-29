@@ -32,6 +32,7 @@ const play = (name, arg) => sound.play(name, arg);
 ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, () => sound.unlock(), { capture: true, passive: true }));
 const paintSound = () => { $('soundBtn').classList.toggle('muted', sound.muted); $('soundBtn').setAttribute('aria-pressed', String(!sound.muted)); };
 paintSound();
+sound.load();
 $('soundBtn').onclick = () => { sound.muted = !sound.muted; store.set('muted', sound.muted); paintSound(); play('poke'); };
 
 /* ---------- Handy: kein versehentliches Zoomen oder Verrutschen ---------- */
@@ -465,7 +466,7 @@ async function pickLevel(level) {
 
 function renderSummary(prev) {
   const { room, list } = snap;
-  if (room.status !== 'finished') { summaryShown = false; summaryDismissed = false; $('summaryOverlay').hidden = true; danceUntil = 0; return; }
+  if (room.status !== 'finished') { summaryShown = false; summaryDismissed = false; $('summaryOverlay').hidden = true; danceUntil = 0; sound.stop('finale'); return; }
   if (summaryShown) return;
   summaryShown = true;
   const rated = list.filter(p => p.energy != null);
@@ -500,7 +501,7 @@ const doReroll = () => act(async () => {
 $('rerollBtn').onclick = doReroll;
 $('dockReroll').onclick = doReroll;
 $('dockSkip').onclick = () => { play('wah'); return act(() => rpc('skip_current', { p_code: code, p_expected_turn: snap.room.turn_no })); };
-$('closeSum').onclick = () => { play('click'); $('summaryOverlay').hidden = true; summaryDismissed = true; renderDock(); };
+$('closeSum').onclick = () => { sound.stop('finale'); play('click'); $('summaryOverlay').hidden = true; summaryDismissed = true; renderDock(); };
 $('againBtn').onclick = () => act(async () => { await rpc('restart_room', { p_code: code }); $('summaryOverlay').hidden = true; });
 
 /* ---------- Seitenfeld ---------- */

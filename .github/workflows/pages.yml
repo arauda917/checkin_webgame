@@ -23,6 +23,11 @@ jobs:
           mkdir site
           cp index.html style.css config.js sound.js animals.js jelly.js scene.js app.js site/
           cp -r fonts site/
+          # Eigene Klänge aus sounds/ mitnehmen und auflisten
+          mkdir -p site/sounds
+          find sounds -maxdepth 1 -type f \( -iname '*.mp3' -o -iname '*.wav' -o -iname '*.m4a' \) -exec cp {} site/sounds/ \;
+          ls site/sounds | jq -R . | jq -s . > list.json
+          mv list.json site/sounds/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

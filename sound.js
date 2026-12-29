@@ -1,9 +1,12 @@
-// Cartoon-Sounds, komplett im Browser erzeugt (keine Audiodateien).
+// Cartoon-Sounds, im Browser erzeugt. Eigene Dateien im Ordner sounds/ ersetzen den jeweiligen Klang.
 // Leitlinie: tief, rund, kurz. Grundtöne bleiben unter ca. 700 Hz, ein Tiefpass nimmt alles Schrille weg.
 window.CI = window.CI || {};
 CI.createSound = function (muted) {
   'use strict';
-  let ac = null, bus = null, noiseBuf = null;
+  let ac = null, bus = null, noiseBuf = null, fileBus = null;
+  const files = {}, playing = new Set();           // eigene Aufnahmen und was davon gerade läuft
+  const MAX_SECONDS = { tick: .25, hover: .5, squish: .7, click: 1.5, finale: 20 };
+  const LEVEL = { hover: .15, tick: .25, slide: .3, click: .35, squish: .35 };
   const lastPlayed = {};
   const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -27,6 +30,8 @@ CI.createSound = function (muted) {
     const rev = ac.createConvolver(); rev.buffer = ir;
     const wet = ac.createGain(); wet.gain.value = .22;
     bus.connect(sat); sat.connect(lp); lp.connect(comp); lp.connect(rev); rev.connect(wet); wet.connect(comp); comp.connect(out); out.connect(ac.destination);
+    // Eigene Dateien laufen an den Effekten vorbei, damit sie klingen wie aufgenommen
+    fileBus = ac.createDynamicsCompressor(); fileBus.threshold.value = -4; fileBus.ratio.value = 12; fileBus.connect(ac.destination);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const n = noiseBuf.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
   }
@@ -113,9 +118,51 @@ CI.createSound = function (muted) {
   };
   const MIN_GAP = { squish: .085, tick: .028, hover: .05, join: .06, fling: .08 };
 
+  // Lautstärke angleichen und Stille am Anfang überspringen
+  function prepare(name, buf) {
+    let peak = 0, first = -1;
+    for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i])); }
+    if (peak < .001) return null;
+    for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > peak * .03) { if (first < 0 || i < first) first = i; break; } }
+    return { buf, start: Math.max(0, first / buf.sampleRate - .005), gain: Math.min(6, (LEVEL[name] || .75) / peak) };
+  }
+  function playFile(name, arg, t) {
+    const list = files[name], f = list[Math.floor(Math.random() * list.length)];
+    let rate = 1, vol = f.gain;
+    if (name === 'glug' || name === 'hover') rate = .82 + .09 * (arg || 1);              // höher je voller
+    else if (name === 'tick') rate = .9 + .2 * (arg ?? .5);
+    else if (name === 'squish') { rate = rnd(.92, 1.08); vol *= .4 + .6 * (arg ?? .5); }
+    else if (name === 'slide' && arg === 0) rate = .85;
+    const dur = Math.min(MAX_SECONDS[name] || 4, (f.buf.duration - f.start) / rate);
+    const s = ac.createBufferSource(), g = ac.createGain();
+    s.buffer = f.buf; s.playbackRate.value = rate;
+    g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + Math.max(0, dur - .04)); g.gain.linearRampToValueAtTime(0, t + dur);
+    s.connect(g); g.connect(fileBus); s.start(t, f.start); s.stop(t + dur + .01);
+    const entry = { name, s }; playing.add(entry); s.onended = () => playing.delete(entry);
+  }
+
   const api = {
     get muted() { return muted; },
-    set muted(v) { muted = v; },
+    set muted(v) { muted = v; if (v) api.stop(); },
+    stop(name) { for (const p of playing) if (!name || p.name === name) { try { p.s.stop(); } catch {} playing.delete(p); } },
+    // sounds/list.json entsteht beim Veröffentlichen und nennt alle eigenen Dateien
+    async load(dir = 'sounds/') {
+      try {
+        const res = await fetch(dir + 'list.json', { cache: 'no-cache' }); if (!res.ok) return [];
+        const decoder = new OfflineAudioContext(1, 1, 44100), loaded = [];
+        await Promise.all((await res.json()).map(async file => {
+          const stem = file.replace(/\.[^.]+$/, '').trim().toLowerCase();        // "poke.mp3", "poke-2.mp3"
+          const name = Object.keys(LIB).find(n => stem === n.toLowerCase() || new RegExp('^' + n + '[-_ ]\\d+$', 'i').test(stem));
+          if (!name) return;
+          try {
+            const data = await (await fetch(dir + encodeURIComponent(file), { cache: 'no-cache' })).arrayBuffer();
+            const f = prepare(name, await decoder.decodeAudioData(data));
+            if (f) { (files[name] ||= []).push(f); loaded.push(file); }
+          } catch {}                                        // defekte Datei: der erzeugte Klang bleibt
+        }));
+        return loaded;
+      } catch { return []; }
+    },
     names: Object.keys(LIB),
     // Weitere Klänge aus denselben Bausteinen ergänzen, siehe sound-variants.js
     extend(make) { Object.assign(LIB, make({ tone, noise, wood, tuba, boing, plop, pop, env, rnd, ctx: () => ac, out: () => bus })); },
@@ -131,13 +178,13 @@ CI.createSound = function (muted) {
       const now = ac.currentTime;
       if (now - (lastPlayed[name] ?? -9) < (MIN_GAP[name] || .03)) return;
       lastPlayed[name] = now;
-      try { LIB[name](now + .005, arg); } catch {}
+      try { files[name] ? playFile(name, arg, now + .005) : LIB[name](now + .005, arg); } catch {}
     },
     // Für Tests: einen Klang ohne Lautsprecher berechnen
     async render(name, arg, seconds = 2) {
-      const keep = [ac, bus, noiseBuf];
+      const keep = [ac, bus, noiseBuf, fileBus];
       const off = new OfflineAudioContext(1, 44100 * seconds, 44100);
-      setup(off); LIB[name](.01, arg); [ac, bus, noiseBuf] = keep;
+      setup(off); LIB[name](.01, arg); [ac, bus, noiseBuf, fileBus] = keep;
       return (await off.startRendering()).getChannelData(0);
     }
   };

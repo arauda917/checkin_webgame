@@ -117,6 +117,8 @@ CI.createSound = function (muted) {
     get muted() { return muted; },
     set muted(v) { muted = v; },
     names: Object.keys(LIB),
+    // Weitere Klänge aus denselben Bausteinen ergänzen, siehe sound-variants.js
+    extend(make) { Object.assign(LIB, make({ tone, noise, wood, tuba, boing, plop, pop, env, rnd, ctx: () => ac, out: () => bus })); },
     // Browser erlauben Ton erst nach einer Berührung oder Taste
     unlock() {
       try {

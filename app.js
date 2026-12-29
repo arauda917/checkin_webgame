@@ -176,7 +176,7 @@ const world = CI.world = new CI.World(); world.calm = reduce;
 const cv = $('world'), scene = new CI.Scene(cv, $('fx'), world, reduce);
 const portraits = new Set();   // zusätzliche Figuren in Karten
 let decor = [], danceUntil = 0, nextBeat = 0;
-world.onImpact = p => { if (p > .12) play('squish', p); };
+world.onImpact = p => play('squish', p);       // auch sanfte Stöße sollen hörbar ploppen
 
 function makeBubble(row) {
   const { l, r, t, b } = world.bounds;

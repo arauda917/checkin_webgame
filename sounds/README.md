@@ -5,6 +5,7 @@ Fehlt eine Datei, spielt das Spiel weiter den erzeugten Klang.
 
 | Dateiname | Wann | Gute Länge |
 |---|---|---|
+| `pop` | Alles rund um die Tiere: Zusammenstoßen, Antippen, Ziehen, Werfen (z. B. `pop-1.wav` bis `pop-8.wav`) | unter 0,3 s |
 | `squish` | Tiere stoßen zusammen (sehr häufig) | unter 0,5 s |
 | `poke` | Tier angetippt | unter 1 s |
 | `grab` | Tier angefasst und gezogen | unter 0,5 s |

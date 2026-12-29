@@ -29,7 +29,8 @@ CI.createSound = function (muted) {
     g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(on ? music.gain : 0, now + (on ? 1.5 : .8));
   }
   const MAX_SECONDS = { tick: .25, hover: .5, squish: .7, click: 1.5, finale: 20 };
-  const LEVEL = { hover: .15, tick: .25, slide: .3, click: .35, squish: .35 };
+  const LEVEL = { hover: .15, tick: .25, slide: .3, click: .35, squish: .5, poke: .65, grab: .5, fling: .6 };
+  const POPS = ['squish', 'poke', 'grab', 'fling'];   // sounds/pop-1.wav usw. gilt für alles, was die Tiere miteinander und mit dir tun
   const lastPlayed = {};
   const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -154,7 +155,8 @@ CI.createSound = function (muted) {
     let rate = 1, vol = f.gain;
     if (name === 'glug' || name === 'hover') rate = .82 + .09 * (arg || 1);              // höher je voller
     else if (name === 'tick') rate = .9 + .2 * (arg ?? .5);
-    else if (name === 'squish') { rate = rnd(.92, 1.08); vol *= .4 + .6 * (arg ?? .5); }
+    else if (name === 'squish') { rate = rnd(.9, 1.12); vol *= .45 + .55 * (arg ?? .5); }
+    else if (name === 'poke' || name === 'grab' || name === 'fling') rate = rnd(.92, 1.08);
     else if (name === 'slide' && arg === 0) rate = .85;
     const dur = Math.min(MAX_SECONDS[name] || 4, (f.buf.duration - f.start) / rate);
     const s = ac.createBufferSource(), g = ac.createGain();
@@ -182,13 +184,15 @@ CI.createSound = function (muted) {
           const stem = file.replace(/\.[^.]+$/, '').trim().toLowerCase();        // "poke.mp3", "poke-2.mp3"
           const name = Object.keys(LIB).find(n => stem === n.toLowerCase() || new RegExp('^' + n + '[-_ ]\\d+$', 'i').test(stem));
           const isMusic = /^(music|musik)$/.test(stem);
-          if (!name && !isMusic) return;
+          const isPop = /^pop([-_ ]\d+)?$/.test(stem);
+          if (!name && !isMusic && !isPop) return;
           try {
             const data = await (await fetch(dir + encodeURIComponent(file), { cache: 'no-cache' })).arrayBuffer();
             const buf = await decoder.decodeAudioData(data);
             if (isMusic) { music = prepareMusic(buf); if (music) { loaded.push(file); syncMusic(); } return; }
-            const f = prepare(name, buf);
-            if (f) { (files[name] ||= []).push(f); loaded.push(file); }
+            let used = false;
+            for (const n of isPop ? POPS : [name]) { const f = prepare(n, buf); if (f) { (files[n] ||= []).push(f); used = true; } }
+            if (used) loaded.push(file);
           } catch {}                                        // defekte Datei: der erzeugte Klang bleibt
         }));
         return loaded;
